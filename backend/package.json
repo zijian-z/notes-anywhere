@@ -6,7 +6,7 @@
   "scripts": {
     "setup": "bash scripts/setup.sh",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy && npm run db:migrate:remote",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "tail": "wrangler tail",
@@ -17,5 +17,21 @@
   },
   "allowScripts": {
     "workerd@1.20261201.1": true
+  },
+  "cloudflare": {
+    "bindings": {
+      "API_TOKEN": {
+        "description": "Required. Generate your own random token (openssl rand -hex 32). Save it for the Chrome extension; never use a shared/default token."
+      },
+      "AI_API_KEY": {
+        "description": "Optional. API key from your OpenAI-compatible model provider. Leave AI settings empty if you only need highlights and notes."
+      },
+      "AI_API_BASE_URL": {
+        "description": "Optional. OpenAI-compatible HTTPS base URL, e.g. https://api.deepseek.com."
+      },
+      "AI_MODEL": {
+        "description": "Optional. Model ID provided by your AI provider."
+      }
+    }
   }
 }

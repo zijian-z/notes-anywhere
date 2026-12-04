@@ -1,129 +1,80 @@
 #!/usr/bin/env bash
-# Notes Anywhere 后端一键初始化。
-#
-#   cd backend && npm run setup
-#
-# 做的事：
-#   1. 检查 Cloudflare 登录（未登录则引导 wrangler login）
-#   2. 查找名为 notes-anywhere 的 D1；没有就新建（绝不触碰账号内其他数据库）
-#   3. 把 database_id 回填到 wrangler.jsonc
-#   4. 部署 Worker
-#   5. 远程应用 migrations 建表（幂等，可重复执行）
-#   6. 生成随机 API_TOKEN 并保存为 secret（已存在则跳过）
-#   7. 可选配置 AI（AI_API_BASE_URL / AI_MODEL 写入 wrangler.jsonc，AI_API_KEY 存 secret）
-#
-# 非交互环境（CI 等）跳过 AI 询问；可用环境变量 NA_AI_BASE_URL / NA_AI_MODEL 预置。
+# 交互式 CLI 初始化；Cloudflare Workers Builds 使用 npm run deploy，无需此脚本。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DB_NAME="notes-anywhere"
-say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+say() { printf '\n==> %s\n' "$*"; }
 
 say "检查 Cloudflare 登录"
 if ! npx wrangler whoami >/dev/null 2>&1; then
-  echo "未登录，开始浏览器授权（CI 等无浏览器环境请设置 CLOUDFLARE_API_TOKEN 后重跑）"
+  if [ ! -t 0 ] || [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "Cloudflare 鉴权失败，请检查 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID。" >&2
+    exit 1
+  fi
   npx wrangler login
 fi
 
-say "查找数据库 ${DB_NAME}（不存在则新建；不会触碰账号内其他数据库）"
-DB_ID="$(npx wrangler d1 list --json 2>/dev/null | node -e '
-  let s = "";
-  process.stdin.on("data", (d) => (s += d)).on("end", () => {
-    let id = "";
-    try {
-      const list = JSON.parse(s);
-      const hit = (Array.isArray(list) ? list : []).find((d) => d.name === "notes-anywhere");
-      if (hit) id = hit.uuid || hit.id || hit.database_id || "";
-    } catch {}
-    process.stdout.write(String(id));
-  });' || true)"
-if [ -z "$DB_ID" ]; then
-  echo "不存在，创建新数据库…"
-  CREATE_OUT="$(npx wrangler d1 create "$DB_NAME" 2>&1)" || { echo "$CREATE_OUT"; exit 1; }
-  DB_ID="$(printf '%s' "$CREATE_OUT" | grep -Eo '[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}' | head -1 || true)"
-  [ -n "$DB_ID" ] || { echo "无法从输出中解析 database_id：\n$CREATE_OUT"; exit 1; }
-  echo "已创建 $DB_NAME（$DB_ID）"
-else
-  echo "使用已有数据库 $DB_NAME（$DB_ID）"
-fi
+say "部署 Worker、自动绑定 D1 并应用远程迁移"
+npm run deploy
 
-say "把 database_id 写入 wrangler.jsonc"
-node -e '
-  const fs = require("fs");
-  const id = process.argv[1];
-  let s = fs.readFileSync("wrangler.jsonc", "utf8");
-  if (!/"database_id":\s*"/.test(s)) { console.error("wrangler.jsonc 里没有 database_id 字段"); process.exit(1); }
-  fs.writeFileSync("wrangler.jsonc", s.replace(/"database_id":\s*"[^"]*"/, `"database_id": "${id}"`));
-  console.log("database_id =", id);
-' "$DB_ID"
-
-DO_AI=""
-if [ -t 0 ]; then
-  read -r -p "现在配置 AI 吗？不配也能用划线/批注，之后随时可配 (y/N) " DO_AI
-fi
-if [ "${DO_AI:-}" = "y" ] || [ "${DO_AI:-}" = "Y" ] || [ -n "${NA_AI_BASE_URL:-}" ]; then
-  say "配置 AI"
-  AI_URL="${NA_AI_BASE_URL:-}"
-  AI_MODEL="${NA_AI_MODEL:-}"
-  if [ -t 0 ]; then
-    [ -n "$AI_URL" ] || read -r -p "AI_API_BASE_URL（OpenAI 兼容基地址）[https://api.deepseek.com]: " AI_URL
-    [ -n "$AI_MODEL" ] || read -r -p "AI_MODEL [deepseek-chat]: " AI_MODEL
-  fi
-  AI_URL="${AI_URL:-https://api.deepseek.com}"
-  AI_MODEL="${AI_MODEL:-deepseek-chat}"
-  node -e '
-    const fs = require("fs");
-    const [url, model] = process.argv.slice(1);
-    let s = fs.readFileSync("wrangler.jsonc", "utf8");
-    const block = `"vars": {
-      // AI 明文配置随代码部署；API Key 是 secret（AI_API_KEY），不进仓库
-      "AI_API_BASE_URL": "${url}",
-      "AI_MODEL": "${model}"
-    },`;
-    if (/"vars"\s*:\s*\{/.test(s)) s = s.replace(/"vars"\s*:\s*\{[^}]*\},?/, block);
-    else s = s.replace(/("compatibility_date"[^\n]*\n)/, `$1\n  ${block}\n`);
-    fs.writeFileSync("wrangler.jsonc", s);
-    console.log(`AI_API_BASE_URL=${url}  AI_MODEL=${model}`);
-  ' "$AI_URL" "$AI_MODEL"
-fi
-
-say "部署 Worker"
-npx wrangler deploy
-
-say "远程建表（应用 migrations，幂等）"
-npx wrangler d1 migrations apply DB --remote
-
-say "配置 API_TOKEN"
-SECRET_LIST="$(npx wrangler secret list 2>/dev/null || echo '[]')"
+say "检查 API_TOKEN"
+# 查询失败时直接退出，不把错误当成 secret 不存在，避免重置已有令牌。
+SECRET_LIST="$(npx wrangler secret list)"
 HAS_TOKEN="$(printf '%s' "$SECRET_LIST" | node -e '
   let s = "";
-  process.stdin.on("data", (d) => (s += d)).on("end", () => {
-    let ok = false;
-    try { const j = JSON.parse(s); ok = Array.isArray(j) && j.some((x) => x.name === "API_TOKEN"); } catch {}
-    process.stdout.write(ok ? "yes" : "no");
-  });')"
+  process.stdin.on("data", d => s += d).on("end", () => {
+    const list = JSON.parse(s);
+    if (!Array.isArray(list)) throw new Error("Unexpected secret list");
+    process.stdout.write(list.some(x => x.name === "API_TOKEN") ? "yes" : "no");
+  });
+')"
 if [ "$HAS_TOKEN" = "yes" ]; then
-  echo "API_TOKEN 已存在，跳过（更换：npx wrangler secret put API_TOKEN）"
-else
+  echo "API_TOKEN 已存在，保留原值。"
+elif [ -n "${NA_API_TOKEN:-}" ]; then
+  printf '%s' "$NA_API_TOKEN" | npx wrangler secret put API_TOKEN
+  echo "已使用 NA_API_TOKEN 配置令牌。"
+elif [ -t 0 ]; then
   TOKEN="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
   printf '%s' "$TOKEN" | npx wrangler secret put API_TOKEN
-  echo ""
-  echo "已生成 API_TOKEN，请保存（插件选项页要填同一个值）："
-  echo "    $TOKEN"
+  printf '\n请妥善保存 API_TOKEN（插件选项页要填同一个值）：\n%s\n' "$TOKEN"
+else
+  echo "首次非交互初始化需要设置 NA_API_TOKEN（随机长令牌），或在控制台添加 API_TOKEN secret 后重试。" >&2
+  exit 1
 fi
 
-if [ "${DO_AI:-}" = "y" ] || [ "${DO_AI:-}" = "Y" ] || [ -n "${NA_AI_BASE_URL:-}" ]; then
-  echo ""
-  echo "还差最后一步：模型 API Key（输入时隐藏）"
-  npx wrangler secret put AI_API_KEY
+# AI 可在控制台 Settings → Variables and Secrets 中配置，不影响基本功能。
+# 保留原先 NA_AI_* 非交互接口；需要配置时使用 Wrangler 的 secret bulk，
+# 避免修改公共模板或覆盖已有的其他变量。
+DO_AI=""
+if [ -t 0 ]; then
+  read -r -p "现在配置 AI 吗？不配也能用划线/批注 (y/N) " DO_AI
+fi
+if [ "${DO_AI:-}" = "y" ] || [ "${DO_AI:-}" = "Y" ] || [ -n "${NA_AI_BASE_URL:-}${NA_AI_MODEL:-}${NA_AI_API_KEY:-}" ]; then
+  AI_URL="${NA_AI_BASE_URL:-}"
+  AI_MODEL="${NA_AI_MODEL:-}"
+  AI_KEY="${NA_AI_API_KEY:-}"
+  if [ -t 0 ]; then
+    [ -n "$AI_URL" ] || read -r -p "AI_API_BASE_URL [https://api.deepseek.com]: " AI_URL
+    [ -n "$AI_MODEL" ] || read -r -p "AI_MODEL [deepseek-chat]: " AI_MODEL
+    if [ -z "$AI_KEY" ]; then
+      read -r -s -p "AI_API_KEY（留空则保留已有 key）: " AI_KEY
+      printf '\n'
+    fi
+  elif [ -z "$AI_URL" ] || [ -z "$AI_MODEL" ] || [ -z "$AI_KEY" ]; then
+    echo "非交互配置 AI 需要同时设置 NA_AI_BASE_URL、NA_AI_MODEL、NA_AI_API_KEY。" >&2
+    exit 1
+  fi
+  # 通过 stdin 传递，避免将 key 写入仓库或命令行参数。
+  NA_AI_BASE_URL="${AI_URL:-https://api.deepseek.com}" NA_AI_MODEL="${AI_MODEL:-deepseek-chat}" NA_AI_API_KEY="$AI_KEY" node -e '
+    const {NA_AI_BASE_URL, NA_AI_MODEL, NA_AI_API_KEY} = process.env;
+    console.log(JSON.stringify({
+      AI_API_BASE_URL: NA_AI_BASE_URL,
+      AI_MODEL: NA_AI_MODEL,
+      ...(NA_AI_API_KEY ? {AI_API_KEY: NA_AI_API_KEY} : {})
+    }));
+  ' | npx wrangler secret bulk
 fi
 
 say "完成"
-cat <<'TIP'
-后端地址见上方 deploy 输出（https://notes-anywhere.<子域>.workers.dev）。
-
-别忘了：database_id 已写入 wrangler.jsonc，请提交推送，让 CI 构建绑定同一个库：
-    git add wrangler.jsonc && git commit -m "chore: 绑定 D1 database_id" && git push
-
-插件端：chrome://extensions → Notes Anywhere → 选项 → 填后端地址与 API_TOKEN。
-TIP
+echo "插件端：chrome://extensions → Notes Anywhere → 选项 → 填 Worker 地址与 API_TOKEN。"
+echo "Wrangler 可能在本地回填数据库 ID；公共仓库不需要提交账户专属 ID。"
