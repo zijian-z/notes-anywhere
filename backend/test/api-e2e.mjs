@@ -155,6 +155,7 @@ try {
   assert.equal(anno.url, 'https://example.com/docs?id=7', 'URL 应归一化（去 utm 与 hash）');
   assert.equal(anno.origin, 'https://example.com');
   assert.equal(anno.color, 'green');
+  assert.equal(anno.note, '', '仅划线时无需填写批注');
   r = await create();
   assert.equal(r.status, 200);
   assert.equal(r.data.annotation.id, anno.id, '相同 client_id 重试应幂等');
