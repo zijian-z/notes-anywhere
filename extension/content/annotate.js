@@ -214,17 +214,24 @@
     .nany-tb-x { width: 24px; height: 24px; border: none; background: transparent; color: #6b7280; border-radius: 6px; font-size: 13px; }
     .nany-tb-x:hover { background: #f4f6f8; }
 
-    /* ---- 侧栏 ---- */
-    .nany-sidebar { position: absolute; top: 0; right: 0; bottom: 0; width: min(370px, 92vw);
-      background: #fff; box-shadow: -8px 0 28px rgba(31,35,40,.18); display: flex; flex-direction: column; }
-    .nany-sb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 12px 14px; border-bottom: 1px solid #eceef1; }
+    /* ---- 居中阅读面板：非模态，点击外部仍可收起 ---- */
+    .nany-sidebar { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: min(900px, calc(100vw - 48px)); height: min(840px, 86vh); height: min(840px, 86dvh);
+      background: #fff; border: 1px solid #dfe3e8; border-radius: 16px;
+      box-shadow: 0 20px 70px rgba(31,35,40,.28), 0 2px 12px rgba(31,35,40,.10);
+      display: flex; flex-direction: column; overflow: hidden; isolation: isolate; }
+    .nany-sb-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 20px; border-bottom: 1px solid #eceef1; }
+    .nany-sb-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .nany-th-close { flex: none; background: transparent; color: #57606a; border: 1px solid #dfe3e8;
+      border-radius: 7px; padding: 5px 9px; font-size: 13px; }
+    .nany-th-close:hover { background: #f4f6f8; }
     .nany-sb-title { font-weight: 700; font-size: 15px; }
     .nany-sb-count { color: #2f6fed; }
     .nany-ibtn { width: 28px; height: 28px; border: none; background: transparent; color: #6b7280; border-radius: 6px;
       display: inline-flex; align-items: center; justify-content: center; }
     .nany-ibtn:hover { background: #f4f6f8; color: #1f2328; }
-    .nany-sb-body { flex: 1; overflow-y: auto; padding: 6px 8px; }
+    .nany-sb-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 20px; }
     .nany-list { list-style: none; margin: 0; padding: 0; }
     .nany-item { margin: 2px 0; border-radius: 8px; }
     .nany-item-title { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left; border: none;
@@ -239,33 +246,38 @@
     .nany-empty { margin: 24px 12px; color: #8a929c; font-size: 13px; text-align: center; }
 
     /* ---- 讨论面板 ---- */
-    .nany-thread { border-top: 1px solid #eceef1; background: #fbfcfd; max-height: 62%; display: flex; flex-direction: column; }
-    .nany-th-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 0; }
-    .nany-th-title { font-weight: 700; font-size: 13.5px; }
-    .nany-quote { margin: 6px 12px; padding: 8px 10px; background: #fff7dd; border-left: 3px solid #f0c33c;
-      border-radius: 6px; font-size: 12.5px; color: #5c5100; max-height: 84px; overflow-y: auto; white-space: pre-wrap; }
-    .nany-history { flex: 1; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
-    .nany-msg b { display: block; font-size: 11.5px; color: #8a929c; margin-bottom: 2px; }
-    .nany-msg .body { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+    .nany-thread { flex: 1; min-height: 0; min-width: 0; background: #fff; display: flex; flex-direction: column; }
+    .nany-th-title { font-weight: 700; font-size: 15px; }
+    .nany-quote { flex: none; margin: 10px 20px 4px; padding: 10px 12px; background: #fff7dd; border-left: 3px solid #f0c33c;
+      border-radius: 6px; font-size: 13px; color: #5c5100; max-height: min(96px, 14vh); overflow-y: auto;
+      overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .nany-history { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
+      padding: 14px 24px 24px; display: flex; flex-direction: column; gap: 20px; scrollbar-gutter: stable;
+      -webkit-overflow-scrolling: touch; }
+    .nany-msg { flex: none; min-width: 0; }
+    .nany-msg b { display: block; font-size: 12px; color: #8a929c; margin-bottom: 4px; }
+    .nany-msg .body { font-size: 15px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .nany-msg.question { align-self: flex-end; max-width: 90%; padding: 10px 14px; background: #f1f5f9; border-radius: 12px; }
     .nany-msg.answer .body, .nany-msg.legacy-answer .body { white-space: normal; }
-    .nany-md { font-size: 13px; }
-    .nany-md p { margin: 0 0 .5em; } .nany-md p:last-child { margin-bottom: 0; }
+    .nany-md { font-size: 15px; }
+    .nany-md p { margin: 0 0 .85em; } .nany-md p:last-child { margin-bottom: 0; }
     .nany-md pre { background: #f4f6f8; border: 1px solid #e6e9ed; border-radius: 8px; padding: 9px 10px; overflow-x: auto; }
     .nany-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: #f4f6f8; border-radius: 4px; padding: .1em .35em; }
     .nany-md pre code { background: transparent; padding: 0; }
     .nany-md ul, .nany-md ol { margin: .3em 0; padding-left: 1.4em; }
-    .nany-md h1,.nany-md h2,.nany-md h3,.nany-md h4 { font-size: 13.5px; margin: .5em 0 .3em; }
+    .nany-md h1,.nany-md h2,.nany-md h3,.nany-md h4 { font-size: 17px; margin: 1em 0 .4em; }
     .nany-md a { color: #2f6fed; }
     .nany-md blockquote { margin: .4em 0; padding: .2em .8em; border-left: 3px solid #dfe3e8; color: #57606a; }
-    .nany-md table { border-collapse: collapse; } .nany-md td,.nany-md th { border: 1px solid #dfe3e8; padding: 3px 7px; }
-    .nany-status { margin: 0 12px 6px; font-size: 12.5px; color: #8a929c; }
+    .nany-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; } .nany-md td,.nany-md th { border: 1px solid #dfe3e8; padding: 5px 9px; }
+    .nany-status { flex: none; margin: 0 20px 6px; font-size: 12.5px; color: #8a929c; }
+    .nany-status:empty { display: none; }
     .nany-status.err { color: #e5484d; }
-    .nany-composer { padding: 8px 12px 12px; }
+    .nany-composer { flex: none; padding: 10px 20px 16px; border-top: 1px solid #eceef1; }
     .nany-colors { display: flex; gap: 8px; margin-bottom: 6px; }
     .nany-colors label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #57606a; cursor: pointer; }
     .nany-colors input { accent-color: #2f6fed; }
     .nany-colors .dot { width: 13px; height: 13px; border-radius: 4px; display: inline-block; }
-    .nany-composer textarea { width: 100%; min-height: 58px; max-height: 160px; resize: vertical; border: 1px solid #dfe3e8;
+    .nany-composer textarea { display: block; width: 100%; min-height: 58px; max-height: min(160px, 20vh); resize: vertical; border: 1px solid #dfe3e8;
       border-radius: 8px; padding: 8px 10px; font: inherit; background: #fff; color: inherit; }
     .nany-composer textarea:focus-visible { outline: 2px solid #2f6fed33; border-color: #2f6fed; }
     .nany-actions { display: flex; justify-content: space-between; margin-top: 8px; }
@@ -301,6 +313,22 @@
       color: #fff; padding: 9px 18px; border-radius: 10px; font-size: 13.5px; max-width: 78vw; text-align: center;
       box-shadow: 0 6px 20px rgba(31,35,40,.3); }
 
+    @media (max-width: 600px) {
+      .nany-sidebar { width: calc(100vw - 20px); height: 88vh; height: 88dvh; border-radius: 12px; }
+      .nany-sb-head { padding: 9px 12px; }
+      .nany-sb-body, .nany-history { padding: 10px 14px; }
+      .nany-quote { margin: 8px 12px 4px; }
+      .nany-composer { padding: 8px 12px 12px; }
+      .nany-composer textarea { font-size: 16px; }
+      .nany-status { margin-inline: 12px; }
+    }
+    @media (max-height: 450px) {
+      .nany-sidebar { height: calc(100vh - 16px); height: calc(100dvh - 16px); }
+      .nany-quote { max-height: 42px; margin-block: 3px; padding-block: 4px; }
+      .nany-sb-head, .nany-composer { padding-block: 6px; }
+      .nany-composer textarea { min-height: 38px; max-height: 70px; }
+      .nany-actions { margin-top: 4px; }
+    }
     @media (prefers-color-scheme: dark) {
       .nany-root { color: #e6e8eb; }
       .nany-toolbar, .nany-sidebar { background: #1c2127; }
@@ -308,7 +336,9 @@
       .nany-tb-btn.ai { color: #8ab4ff; }
       .nany-tb-btn.note { color: #b4bdc9; }
       .nany-tb-dot:hover, .nany-tb-btn:hover, .nany-item-title:hover, .nany-ibtn:hover { background: #262c34; }
-      .nany-sb-head, .nany-thread { border-color: #2a3038; }
+      .nany-sidebar, .nany-sb-head, .nany-composer, .nany-th-close { border-color: #2a3038; }
+      .nany-th-close { color: #cdd3da; }
+      .nany-th-close:hover, .nany-msg.question { background: #262c34; }
       .nany-thread { background: #191e23; }
       .nany-quote { background: #3a3315; color: #ffe9a8; }
       .nany-item-text { color: #e6e8eb; }
@@ -347,20 +377,20 @@
     root.className = 'nany-root';
     root.innerHTML = `
       <button class="nany-fab" type="button" title="批注面板（Alt+N）">${ICON_PEN}<span class="nany-fab-badge" hidden></span></button>
-      <aside class="nany-sidebar" hidden aria-label="本页批注">
+      <aside class="nany-sidebar" hidden aria-label="本页批注与 AI 讨论">
         <header class="nany-sb-head">
-          <span class="nany-sb-title">本页批注 <b class="nany-sb-count"></b></span>
-          <button class="nany-ibtn nany-sb-close" type="button" title="关闭">${ICON_CLOSE}</button>
+          <div class="nany-sb-head-left">
+            <button class="nany-th-close" type="button" hidden title="返回本页划线列表">‹ 本页划线</button>
+            <span class="nany-sb-title">本页划线 <b class="nany-sb-count"></b></span>
+            <span class="nany-th-title" hidden>AI 讨论</span>
+          </div>
+          <button class="nany-ibtn nany-sb-close" type="button" title="关闭" aria-label="关闭面板">${ICON_CLOSE}</button>
         </header>
         <div class="nany-sb-body">
           <ul class="nany-list"></ul>
           <p class="nany-empty">本页暂无划线。选中正文即可直接划线或与 AI 讨论，批注可选。</p>
         </div>
         <section class="nany-thread" hidden>
-          <header class="nany-th-head">
-            <span class="nany-th-title">讨论</span>
-            <button class="nany-ibtn nany-th-close" type="button" title="收起讨论">${ICON_CLOSE}</button>
-          </header>
           <blockquote class="nany-quote"></blockquote>
           <div class="nany-history" tabindex="-1"></div>
           <p class="nany-status"></p>
@@ -411,7 +441,7 @@
       host, shadow, root,
       fab: $('.nany-fab'), fabBadge: $('.nany-fab-badge'),
       sidebar: $('.nany-sidebar'), sbClose: $('.nany-sb-close'), sbCount: $('.nany-sb-count'),
-      list: $('.nany-list'), empty: $('.nany-empty'),
+      list: $('.nany-list'), empty: $('.nany-empty'), listBody: $('.nany-sb-body'), sbTitle: $('.nany-sb-title'),
       thread: $('.nany-thread'), thTitle: $('.nany-th-title'), thClose: $('.nany-th-close'),
       quote: $('.nany-quote'), history: $('.nany-history'), status: $('.nany-status'),
       colors: $('.nany-colors'), input: $('.nany-composer textarea'),
@@ -493,8 +523,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !engineOn || !ui) return;
         if (ui.dialog.open) return; // 对话框交给原生 Esc
-        if (discussion) closeDiscussion();
-        else if (sidebarOpen()) setSidebar(false);
+        if (sidebarOpen()) setSidebar(false);
       });
     }
     ui.toolbar.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -584,15 +613,31 @@
   function sidebarOpen() { return ui && !ui.sidebar.hidden; }
   function setSidebar(open) {
     if (!ui) return;
+    const wasOpen = sidebarOpen();
+    if (!open && wasOpen && discussion && !ui.thread.hidden) {
+      discussion.savedScrollTop = ui.history.scrollTop;
+      discussion.followBottom = ui.history.scrollHeight - ui.history.scrollTop - ui.history.clientHeight < 24;
+    }
     ui.sidebar.hidden = !open;
     ui.fab.classList.toggle('active', open);
-    if (open) renderAnnotationList();
+    if (open) {
+      renderAnnotationList();
+      if (!wasOpen && discussion && !ui.thread.hidden) {
+        ui.history.scrollTop = discussion.followBottom ? ui.history.scrollHeight : (discussion.savedScrollTop ?? 0);
+      }
+    }
   }
   function toggleSidebar() { setSidebar(!sidebarOpen()); }
 
   const stateLabels = { pending: 'AI 回复中', failed: '回复失败' };
   function renderAnnotationList() {
     if (!ui) return;
+    // 讨论占满面板；返回列表时才显示全部划线，避免列表挤压回复阅读区。
+    const inThread = !ui.thread.hidden;
+    ui.listBody.hidden = inThread;
+    ui.sbTitle.hidden = inThread;
+    ui.thTitle.hidden = !inThread;
+    ui.thClose.hidden = !inThread;
     ui.sbCount.textContent = annos.length ? `· ${annos.length}` : '';
     ui.fabBadge.textContent = String(annos.length);
     ui.fabBadge.hidden = !annos.length;
@@ -719,7 +764,8 @@
 
   function renderDiscussion(d) {
     if (discussion !== d || !ui) return;
-    const atEnd = ui.history.scrollHeight - ui.history.scrollTop - ui.history.clientHeight < 24;
+    const previousTop = ui.history.scrollTop;
+    const atEnd = ui.history.scrollHeight - previousTop - ui.history.clientHeight < 24;
     ui.history.replaceChildren();
     if (d.annotation?.note) addMessage('批注', d.annotation.note, 'legacy');
     const last = d.turns[d.turns.length - 1];
@@ -728,7 +774,8 @@
       if (turn.answer) addMessage('AI', turn.answer, 'answer');
       else if (turn !== last) addMessage('AI', '这轮没有收到回复', 'legacy');
     }
-    if (atEnd || last?.state === 'pending') ui.history.scrollTop = ui.history.scrollHeight;
+    // 读旧回复时不强制跳到最新消息；仅在原本位于底部时自动跟随。
+    if (sidebarOpen()) ui.history.scrollTop = atEnd ? ui.history.scrollHeight : previousTop;
     const pendingReply = last?.state === 'pending';
     ui.input.disabled = d.busy || pendingReply || !d.configured;
     ui.send.disabled = ui.input.disabled;
@@ -754,9 +801,11 @@
       busy: false, message: annotation ? '正在读取讨论…' : '', request: null,
     };
     discussion = d;
-    ui.thTitle.textContent = annotation ? '讨论' : '向 AI 提问';
+    ui.thTitle.textContent = 'AI 讨论';
     ui.quote.textContent = annotation ? annotation.exact : selection.exact;
     ui.thread.hidden = false;
+    ui.history.replaceChildren();
+    ui.history.scrollTop = 0;
     ui.input.value = '';
     ui.thread.querySelectorAll('input[name=nany-color]').forEach((r) => { r.checked = r.value === 'yellow'; });
     renderDiscussion(d);
@@ -873,7 +922,7 @@
         const { turn } = await api(discussionPath(d), { method: 'POST', body: request });
         d.turns = d.turns.filter((t) => t.id !== turn.id).concat(turn);
         d.request = null;
-        ui.input.value = '';
+        if (discussion === d && ui) ui.input.value = '';
         d.message = '';
         updateThreadSummary(d);
       } catch (err) {
