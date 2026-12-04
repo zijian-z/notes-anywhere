@@ -915,10 +915,16 @@
     installMarkClick.done = true;
     document.addEventListener('click', (e) => {
       if (!ui || !engineOn) return;
+      // 插件内部交互不属于页面外部点击；拖选文字也不应触发关闭。
+      if (e.composedPath().includes(ui.host) || ui.dialog.open) return;
+      const sel = getSelection();
+      if (sel && !sel.isCollapsed) return;
       const m = e.target instanceof Element ? e.target.closest('mark.notes-anywhere') : null;
-      if (!m || !getSelection().isCollapsed) return;
-      const a = annos.find((x) => x.id === m.dataset.naId);
-      if (!a) return;
+      const a = m && annos.find((x) => x.id === m.dataset.naId);
+      if (!a) {
+        if (sidebarOpen()) setSidebar(false);
+        return;
+      }
       // 再点当前划线时收起整个侧栏；保留讨论对象和未发送的输入。
       // 用 id 比较，避免重新锚定后 annotation 对象引用变化导致切换失效。
       if (discussion?.annotation?.id === a.id) {
@@ -927,7 +933,7 @@
       }
       openDiscussion(a);
       focusAnno(a.id);
-    });
+    }, true);
   }
 
   // ---------- SPA / 动态内容 ----------
