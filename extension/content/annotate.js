@@ -176,6 +176,8 @@
   const STYLES = `
     :host { all: initial; }
     * , *::before, *::after { box-sizing: border-box; }
+    /* 面板类的 display:flex 会覆盖 UA 对 [hidden] 的 display:none，必须显式压回去 */
+    [hidden] { display: none !important; }
     .nany-root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;
       font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
       font-size: 14px; line-height: 1.6; color: #1f2328; }
