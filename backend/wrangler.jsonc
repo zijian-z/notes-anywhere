@@ -3,7 +3,9 @@
   "name": "notes-anywhere",
   "main": "src/worker.js",
   "compatibility_date": "2026-04-01",
-  "workers_dev": true,
+  // 仅通过部署者在控制台添加的自定义域名访问；不启用默认或预览 URL。
+  // 不声明 route/routes，避免覆盖控制台管理的域名绑定。
+  "workers_dev": false,
   "preview_urls": false,
   // 保留控制台上设置的变量/机密（AI_API_BASE_URL 等），不被 CI 部署覆盖清除
   "keep_vars": true,

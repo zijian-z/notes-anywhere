@@ -47,9 +47,12 @@
 1. 点击上方按钮，登录 Cloudflare、授权 GitHub，选择自己的仓库名称和 Worker 名称。
 2. 在部署页面填写 `API_TOKEN`：自己生成一个长随机字符串（例如使用 `openssl rand -hex 32`），妥善保存，稍后插件会用到同一个值。
 3. 保持自动识别的部署命令 `npm run deploy`，点击部署。Cloudflare 会自动创建 D1、绑定为 `DB`，部署 Worker 并执行数据库迁移。
-4. 部署成功后复制 Worker 地址（形如 `https://notes-anywhere.<你的子域>.workers.dev`），访问其 `/api/health`，看到 `"ok": true` 即表示后端已就绪。
+4. 部署成功后，在 Worker 的 Settings → Domains & Routes（或 Domains）→ Add → Custom Domain 添加自己的域名，例如 `notes.example.com`（域名需已托管在 Cloudflare）。
+5. 复制自定义地址 `https://notes.example.com`，访问其 `/api/health`，看到 `"ok": true` 即表示后端已就绪。
 
-无需安装 Node.js、手动创建数据库、填写数据库 ID 或执行 SQL。后续向自己部署的后端仓库推送代码时，同一部署命令会自动应用新的迁移。
+默认关闭 `workers.dev` 和 Preview URLs，仅通过自定义域名访问。公共模板不写死任何域名；自定义域名由部署者在控制台管理，后续代码部署不覆盖该配置。未添加域名之前，后端没有公开访问地址。若不需要非生产分支预览构建，可在 Workers Builds 中关闭。
+
+无需安装 Node.js、手动创建数据库、填写数据库 ID 或执行 SQL；需要拥有一个托管在 Cloudflare 的自定义域名。后续向自己部署的后端仓库推送代码时，同一部署命令会自动应用新的迁移。
 
 如需 AI 讨论功能，在 Worker → Settings → Variables and Secrets 添加下面三项运行时配置。只使用划线和批注时不需要添加。
 

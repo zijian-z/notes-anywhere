@@ -3,6 +3,11 @@
 本项目的所有显著变更都记录在此文件中。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.1] - 2026-12-04
+
+- 修复插件 JSON 请求重复序列化和批注颜色样式。
+- 默认关闭 workers.dev 与 Preview URLs，由部署者在控制台绑定自定义域名。
+
 ## [0.1.0] - 2026-12-04
 
 首个可用版本。
