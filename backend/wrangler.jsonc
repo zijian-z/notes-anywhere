@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "notes-anywhere",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // 部署前：npx wrangler d1 create notes-anywhere，把返回的 database_id 填到下面。
+  // database_id 不是机密，可以提交到仓库；本地开发用占位 ID 也能跑（wrangler dev 默认本地 SQLite）。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "notes-anywhere",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
