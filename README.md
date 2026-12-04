@@ -42,42 +42,52 @@
 
 ### 1. 部署后端
 
-前置条件：[Node.js 22+](https://nodejs.org/)、一个免费的 [Cloudflare 账号](https://dash.cloudflare.com/sign-up)。
+推荐使用 Cloudflare 一键部署（免费账号即可；不需要本地 Node.js）。
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zijian-z/notes-anywhere/tree/main/backend)
+
+1. 登录 Cloudflare 并授权 GitHub，按提示创建自己的后端仓库和 Worker。可以自定义 Worker 和 D1 名称。
+2. D1 会自动创建并绑定到 `DB`；部署命令 `npm run deploy` 会应用远程迁移，无需手动建表或复制 database_id。
+3. 在部署页面填写自己生成的长随机 `API_TOKEN`（例如 `openssl rand -hex 32`），保存好。若部署页面没有提示，到 Worker 的 Settings → Variables and Secrets 添加类型为 Secret 的 `API_TOKEN`。不要使用示例值或把令牌提交到 GitHub。
+4. AI 是可选功能：不需要时留空；需要时配置 `AI_API_BASE_URL`、`AI_MODEL` 和 Secret `AI_API_KEY`。
+5. 部署成功后复制 Worker 地址（形如 `https://notes-anywhere.<你的子域>.workers.dev`）。
+
+按钮只复制 `backend/` 到你自己的后端仓库；浏览器插件仍从本仓库下载并按下一节安装。
+
+#### 已有 GitHub 仓库 / Cloudflare 控制台连接部署
+
+在 Workers & Pages 创建 Worker 并连接仓库（不是 Pages 项目），在构建设置中使用：
+
+| 设置 | 值 |
+| --- | --- |
+| Root directory | `backend`（如果使用上述按钮创建的独立后端仓库，则为根目录） |
+| Build command | 留空（Workers Builds 自动安装依赖） |
+| Deploy command | `npm run deploy` |
+| Production branch | `main`（或你的生产分支） |
+
+不要把生产部署命令配置到非生产分支；不需要预览时关闭非生产分支构建。自定义构建 API Token 需有 Workers Scripts Edit 和 D1 Edit 权限。运行时 Secret 在 Worker 设置中配置，不是 Build 环境变量。
+
+#### 命令行部署
+
+前置条件：[Node.js 22+](https://nodejs.org/) 和 Cloudflare 账号。
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run setup
 ```
 
-`npm run setup` 一条命令完成全部首次初始化（幂等，可重复执行）：
-
-1. 引导 `wrangler login` 浏览器授权；
-2. 查找/创建**专用** D1 数据库 `notes-anywhere`（只操作这个名字的库，不会触碰账号内其他数据库），并把 `database_id` 回填到 `wrangler.jsonc`；
-3. 部署 Worker；
-4. 远程执行 `migrations/` 建表；
-5. 生成随机 `API_TOKEN` 存为 secret（终端打印一次，妥善保存，插件里要填同一个值）；
-6. 可选配置 AI：`AI_API_BASE_URL` / `AI_MODEL` 写入 `wrangler.jsonc` 的 `vars`，`AI_API_KEY` 存为 secret。
-
-如果你配置了 CI 自动部署，完成后提交推送这次生成的 `wrangler.jsonc` 改动，让 CI 绑定同一个库：
+首次运行会检查登录、部署 Worker（自动创建或复用 D1）、应用迁移，并生成随机 API_TOKEN（已存在则保留）；可选配置 AI。之后更新只需：
 
 ```bash
-git add wrangler.jsonc && git commit -m "chore: 绑定 D1 database_id" && git push
+npm run deploy
 ```
 
-不想跑脚本也可以手动执行等价步骤：
+非交互 CI 使用 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 认证并运行 `npm run deploy`，运行时 API_TOKEN 在控制台提前配置。若用 `npm run setup` 非交互首次初始化，需提供 `NA_API_TOKEN`，不会在日志中打印该令牌。AI 可通过控制台配置，或通过 setup 的交互选项 / `NA_AI_BASE_URL`、`NA_AI_MODEL`、`NA_AI_API_KEY`（三项同时提供）；setup 将 AI 配置作为运行时 Secret 保存。若已在 Wrangler 的 vars 中管理 AI 地址和模型，继续用原方式管理，不要混用。
 
-```bash
-npx wrangler login
-npx wrangler d1 create notes-anywhere         # 把输出里的 database_id 填入 wrangler.jsonc
-npx wrangler deploy
-npx wrangler d1 migrations apply DB --remote   # 建表
-npx wrangler secret put API_TOKEN              # 自签长随机串，如 openssl rand -hex 32
-# AI（可选）：AI_API_BASE_URL / AI_MODEL 直接写在 wrangler.jsonc 的 vars（明文、非机密）
-#            AI_API_KEY 用 npx wrangler secret put AI_API_KEY
-```
+#### 已部署实例升级
 
-部署完成后会得到形如 `https://notes-anywhere.<你的子域>.workers.dev` 的地址。`AI_*` 三项不配置时划线/批注可用，仅“问 AI”不可用。
+不要删除已有 D1。升级前在 Worker 的 Settings → Bindings 确认 `DB` 对应的库；默认名称为 `notes-anywhere`。若曾改名或指定了不同数据库，请保留自己的真实 `database_name` 和 `database_id`，确保部署及迁移指向原库。公共模板故意省略 ID，Wrangler 可能在本地自动回填，不需要提交到公共上游仓库。迁移可重复执行，不会清空历史批注。已有 Cloudflare 构建配置需手动把 Deploy command 从 `npx wrangler deploy` 改为 `npm run deploy`。
 
 ### 2. 安装插件（开发者模式加载）
 
@@ -101,8 +111,8 @@ npx wrangler secret put API_TOKEN              # 自签长随机串，如 openss
 | --- | --- | --- | --- |
 | `API_TOKEN` | Secret | ✅ | 访问令牌。插件与后端共用，泄漏即换 |
 | `AI_API_KEY` | Secret | 问 AI | 模型供应商 API Key |
-| `AI_API_BASE_URL` | Text | 问 AI | OpenAI 兼容基地址（`/chat/completions` 会被自动追加）。仅允许 https（本地回环 http 除外） |
-| `AI_MODEL` | Text | 问 AI | 模型 ID |
+| `AI_API_BASE_URL` | Text / Secret | 问 AI | OpenAI 兼容基地址（`/chat/completions` 会被自动追加）。仅允许 https（本地回环 http 除外） |
+| `AI_MODEL` | Text / Secret | 问 AI | 模型 ID |
 
 ### 插件设置（选项页）
 
@@ -182,6 +192,7 @@ extension/            Chrome 插件（MV3，无构建步骤）
   options/ popup/     选项页与弹窗
   vendor/             diff-match-patch、markdown-it（含许可证）
 backend/              Cloudflare Worker + D1（无运行时依赖）
+  scripts/setup.sh    CLI 初始化（可选）
   src/worker.js       路由、鉴权、CRUD、讨论状态机
   src/ai.js           OpenAI 兼容接口调用
   migrations/         D1 迁移
