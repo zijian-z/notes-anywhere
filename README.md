@@ -47,26 +47,37 @@
 ```bash
 cd backend
 npm install
-
-# 创建 D1 数据库，把输出的 database_id 填进 wrangler.jsonc
-npx wrangler d1 create notes-anywhere
-
-# 应用表结构（远程）
-npx wrangler d1 migrations apply DB --remote
-
-# 配置密钥与变量
-npx wrangler secret put API_TOKEN        # 自签长随机串，例如 openssl rand -hex 32
-npx wrangler secret put AI_API_KEY       # 模型供应商的 API Key
-npx wrangler var put AI_API_BASE_URL     # OpenAI 兼容基地址，如 https://api.deepseek.com
-npx wrangler var put AI_MODEL            # 模型 ID，如 deepseek-chat
-
-# 部署
-npm run deploy
+npm run setup
 ```
 
-部署完成后会得到形如 `https://notes-anywhere.<你的子域>.workers.dev` 的地址。
+`npm run setup` 一条命令完成全部首次初始化（幂等，可重复执行）：
 
-> `wrangler var put` 需要 wrangler ≥ 4.x；也可以在控制台 → Worker → Settings → Variables and Secrets 里配置。`AI_*` 三项不配置时划线/批注可用，仅“问 AI”不可用。
+1. 引导 `wrangler login` 浏览器授权；
+2. 查找/创建**专用** D1 数据库 `notes-anywhere`（只操作这个名字的库，不会触碰账号内其他数据库），并把 `database_id` 回填到 `wrangler.jsonc`；
+3. 部署 Worker；
+4. 远程执行 `migrations/` 建表；
+5. 生成随机 `API_TOKEN` 存为 secret（终端打印一次，妥善保存，插件里要填同一个值）；
+6. 可选配置 AI：`AI_API_BASE_URL` / `AI_MODEL` 写入 `wrangler.jsonc` 的 `vars`，`AI_API_KEY` 存为 secret。
+
+如果你配置了 CI 自动部署，完成后提交推送这次生成的 `wrangler.jsonc` 改动，让 CI 绑定同一个库：
+
+```bash
+git add wrangler.jsonc && git commit -m "chore: 绑定 D1 database_id" && git push
+```
+
+不想跑脚本也可以手动执行等价步骤：
+
+```bash
+npx wrangler login
+npx wrangler d1 create notes-anywhere         # 把输出里的 database_id 填入 wrangler.jsonc
+npx wrangler deploy
+npx wrangler d1 migrations apply DB --remote   # 建表
+npx wrangler secret put API_TOKEN              # 自签长随机串，如 openssl rand -hex 32
+# AI（可选）：AI_API_BASE_URL / AI_MODEL 直接写在 wrangler.jsonc 的 vars（明文、非机密）
+#            AI_API_KEY 用 npx wrangler secret put AI_API_KEY
+```
+
+部署完成后会得到形如 `https://notes-anywhere.<你的子域>.workers.dev` 的地址。`AI_*` 三项不配置时划线/批注可用，仅“问 AI”不可用。
 
 ### 2. 安装插件（开发者模式加载）
 
