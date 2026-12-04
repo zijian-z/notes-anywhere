@@ -1,25 +1,32 @@
-/* 划线高亮样式：注入页面正文（不在 Shadow DOM 内），全部 !important 以抵抗站点样式 */
+/* 正文划线：仅彩色下划线，不改变原文背景、字体或排版。 */
 mark.notes-anywhere {
+  --na-line-color: #d49b00;
+  display: inline !important;
   color: inherit !important;
-  background-color: transparent !important;
-  border-radius: 2px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
-  padding: 0 1px !important;
+  padding: 0 !important;
   margin: 0 !important;
   font: inherit !important;
-  text-transform: none !important;
-  letter-spacing: normal !important;
+  letter-spacing: inherit !important;
+  text-transform: inherit !important;
   cursor: pointer !important;
   -webkit-text-fill-color: currentColor !important;
+  text-decoration-line: underline !important;
+  text-decoration-style: solid !important;
+  text-decoration-color: var(--na-line-color) !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+  text-decoration-skip-ink: auto !important;
+  transition: text-decoration-thickness .15s ease !important;
 }
-mark.notes-anywhere.c-yellow { background-color: rgba(255, 213, 79, 0.62) !important; border-bottom: 1px solid rgba(180, 130, 0, 0.35); }
-mark.notes-anywhere.c-green  { background-color: rgba(129, 199, 132, 0.55) !important; border-bottom: 1px solid rgba(46, 125, 50, 0.35); }
-mark.notes-anywhere.c-blue   { background-color: rgba(100, 181, 246, 0.55) !important; border-bottom: 1px solid rgba(21, 101, 192, 0.35); }
-mark.notes-anywhere.c-pink   { background-color: rgba(244, 143, 177, 0.55) !important; border-bottom: 1px solid rgba(136, 14, 79, 0.35); }
-mark.notes-anywhere.has-note { border-bottom-width: 3px !important; }
+mark.notes-anywhere.c-yellow { --na-line-color: #d49b00; }
+mark.notes-anywhere.c-green  { --na-line-color: #43a047; }
+mark.notes-anywhere.c-blue   { --na-line-color: #3984e0; }
+mark.notes-anywhere.c-pink   { --na-line-color: #dc5b92; }
+mark.notes-anywhere.has-note { text-decoration-thickness: 3px !important; }
 
-@keyframes notes-anywhere-flash {
-  0% { box-shadow: 0 0 0 5px rgba(255, 152, 0, 0.55) !important; }
-  100% { box-shadow: 0 0 0 5px rgba(255, 152, 0, 0) !important; }
-}
-mark.notes-anywhere.flash { animation: notes-anywhere-flash 1.4s ease-out 1 !important; }
+/* 侧栏定位时只加粗线条，不闪烁背景。 */
+mark.notes-anywhere.flash { text-decoration-thickness: 4px !important; }

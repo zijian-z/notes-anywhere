@@ -3,6 +3,10 @@
 本项目的所有显著变更都记录在此文件中。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.2] - 2026-12-04
+
+- 正文划线改为透明背景的彩色下划线，定位时仅短暂加粗线条，保留原文排版。
+
 ## [0.1.1] - 2026-12-04
 
 - 修复插件 JSON 请求重复序列化和批注颜色样式。
