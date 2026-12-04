@@ -22,6 +22,8 @@
   let urlKey = null;
   let annos = [];
   let pending = null;          // 待保存的选区描述
+  let selectedId = null;       // 右侧列表选中的划线；不等同于打开的详情
+  let selectionRevision = 0;   // 防止迟到的详情检查打开旧划线
   let discussion = null;       // 当前打开的讨论 { annotation, selection, turns, ... }
   const summaries = new Map(); // 批注 id → 讨论摘要（用于列表徽标与轮询）
   let summaryRevision = 0;
@@ -194,7 +196,7 @@
       border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; line-height: 19px; text-align: center; font-weight: 600; }
 
     /* ---- 选区工具条 ---- */
-    .nany-toolbar { position: absolute; display: flex; align-items: center; gap: 2px; padding: 5px;
+    .nany-toolbar { position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 5px;
       background: #fff; border-radius: 10px; box-shadow: 0 6px 22px rgba(31,35,40,.25); border: 1px solid rgba(31,35,40,.08); }
     .nany-tb-dot { width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(31,35,40,.12); background: #fff;
       display: flex; align-items: center; justify-content: center; }
@@ -214,8 +216,12 @@
     .nany-tb-x { width: 24px; height: 24px; border: none; background: transparent; color: #6b7280; border-radius: 6px; font-size: 13px; }
     .nany-tb-x:hover { background: #f4f6f8; }
 
-    /* ---- 居中阅读面板：非模态，点击外部仍可收起 ---- */
-    .nany-sidebar { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    /* ---- 右侧划线列表 ---- */
+    .nany-sidebar { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 82vw);
+      background: #fff; border-left: 1px solid #dfe3e8; box-shadow: -8px 0 28px rgba(31,35,40,.16);
+      display: flex; flex-direction: column; overflow: hidden; }
+    /* ---- 居中阅读详情，与右侧列表独立 ---- */
+    .nany-detail { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: min(900px, calc(100vw - 48px)); height: min(840px, 86vh); height: min(840px, 86dvh);
       background: #fff; border: 1px solid #dfe3e8; border-radius: 16px;
       box-shadow: 0 20px 70px rgba(31,35,40,.28), 0 2px 12px rgba(31,35,40,.10);
@@ -233,11 +239,16 @@
     .nany-ibtn:hover { background: #f4f6f8; color: #1f2328; }
     .nany-sb-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 20px; }
     .nany-list { list-style: none; margin: 0; padding: 0; }
-    .nany-item { margin: 2px 0; border-radius: 8px; }
+    .nany-item { margin: 4px 0; border-radius: 8px; }
+    .nany-item.active { background: #edf4ff; }
+    .nany-item-actions { display: flex; justify-content: flex-end; gap: 6px; padding: 0 8px 6px; }
+    .nany-item-action { border: 0; background: transparent; color: #2f6fed; border-radius: 5px; padding: 3px 6px; font-size: 12px; }
+    .nany-item-action:hover { background: #e2e9f5; }
+    .nany-item-action.delete { color: #9a6064; }
     .nany-item-title { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left; border: none;
       background: transparent; padding: 8px 9px; border-radius: 8px; }
     .nany-item-title:hover { background: #f4f6f8; }
-    .nany-item-title.active { background: #edf4ff; }
+    .nany-item-title.active { background: transparent; }
     .nany-item-text { flex: 1; font-size: 13px; color: #1f2328; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .nany-item-badge { flex: none; font-size: 11.5px; color: #8a929c; white-space: nowrap; }
     .nany-item-badge[data-state=pending] { color: #b8860b; }
@@ -309,12 +320,12 @@
     .nany-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
 
     /* ---- Toast ---- */
-    .nany-toast { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); background: rgba(31,35,40,.92);
+    .nany-toast { position: absolute; z-index: 4; left: 50%; bottom: 76px; transform: translateX(-50%); background: rgba(31,35,40,.92);
       color: #fff; padding: 9px 18px; border-radius: 10px; font-size: 13.5px; max-width: 78vw; text-align: center;
       box-shadow: 0 6px 20px rgba(31,35,40,.3); }
 
     @media (max-width: 600px) {
-      .nany-sidebar { width: calc(100vw - 20px); height: 88vh; height: 88dvh; border-radius: 12px; }
+      .nany-detail { width: calc(100vw - 20px); height: 88vh; height: 88dvh; border-radius: 12px; }
       .nany-sb-head { padding: 9px 12px; }
       .nany-sb-body, .nany-history { padding: 10px 14px; }
       .nany-quote { margin: 8px 12px 4px; }
@@ -323,7 +334,7 @@
       .nany-status { margin-inline: 12px; }
     }
     @media (max-height: 450px) {
-      .nany-sidebar { height: calc(100vh - 16px); height: calc(100dvh - 16px); }
+      .nany-detail { height: calc(100vh - 16px); height: calc(100dvh - 16px); }
       .nany-quote { max-height: 42px; margin-block: 3px; padding-block: 4px; }
       .nany-sb-head, .nany-composer { padding-block: 6px; }
       .nany-composer textarea { min-height: 38px; max-height: 70px; }
@@ -331,12 +342,16 @@
     }
     @media (prefers-color-scheme: dark) {
       .nany-root { color: #e6e8eb; }
-      .nany-toolbar, .nany-sidebar { background: #1c2127; }
+      .nany-toolbar, .nany-sidebar, .nany-detail { background: #1c2127; }
+      .nany-item.active { background: #26364d; }
+      .nany-item-action { color: #8ab4ff; }
+      .nany-item-action.delete { color: #f3a1a4; }
+      .nany-item-action:hover { background: #354258; }
       .nany-tb-dot, .nany-tb-btn { background: transparent; color: #e6e8eb; }
       .nany-tb-btn.ai { color: #8ab4ff; }
       .nany-tb-btn.note { color: #b4bdc9; }
       .nany-tb-dot:hover, .nany-tb-btn:hover, .nany-item-title:hover, .nany-ibtn:hover { background: #262c34; }
-      .nany-sidebar, .nany-sb-head, .nany-composer, .nany-th-close { border-color: #2a3038; }
+      .nany-sidebar, .nany-detail, .nany-sb-head, .nany-composer, .nany-th-close { border-color: #2a3038; }
       .nany-th-close { color: #cdd3da; }
       .nany-th-close:hover, .nany-msg.question { background: #262c34; }
       .nany-thread { background: #191e23; }
@@ -377,20 +392,25 @@
     root.className = 'nany-root';
     root.innerHTML = `
       <button class="nany-fab" type="button" title="批注面板（Alt+N）">${ICON_PEN}<span class="nany-fab-badge" hidden></span></button>
-      <aside class="nany-sidebar" hidden aria-label="本页批注与 AI 讨论">
+      <aside class="nany-sidebar" hidden aria-label="本页划线">
         <header class="nany-sb-head">
-          <div class="nany-sb-head-left">
-            <button class="nany-th-close" type="button" hidden title="返回本页划线列表">‹ 本页划线</button>
-            <span class="nany-sb-title">本页划线 <b class="nany-sb-count"></b></span>
-            <span class="nany-th-title" hidden>AI 讨论</span>
-          </div>
-          <button class="nany-ibtn nany-sb-close" type="button" title="关闭" aria-label="关闭面板">${ICON_CLOSE}</button>
+          <span class="nany-sb-title">本页划线 <b class="nany-sb-count"></b></span>
+          <button class="nany-ibtn nany-sb-close" type="button" title="关闭列表" aria-label="关闭列表">${ICON_CLOSE}</button>
         </header>
         <div class="nany-sb-body">
           <ul class="nany-list"></ul>
           <p class="nany-empty">本页暂无划线。选中正文即可直接划线或与 AI 讨论，批注可选。</p>
         </div>
-        <section class="nany-thread" hidden>
+      </aside>
+      <section class="nany-detail" hidden aria-label="批注和 AI 讨论详情">
+        <header class="nany-sb-head">
+          <div class="nany-sb-head-left">
+            <span class="nany-th-title">AI 讨论</span>
+            <button class="nany-th-edit nany-th-close" type="button" hidden>编辑批注</button>
+          </div>
+          <button class="nany-ibtn nany-th-dismiss" type="button" title="关闭详情" aria-label="关闭详情">${ICON_CLOSE}</button>
+        </header>
+        <section class="nany-thread">
           <blockquote class="nany-quote"></blockquote>
           <div class="nany-history" tabindex="-1"></div>
           <p class="nany-status"></p>
@@ -407,7 +427,7 @@
             </div>
           </form>
         </section>
-      </aside>
+      </section>
       <div class="nany-toolbar" hidden>
         <button type="button" class="nany-tb-btn highlight" data-color="yellow" title="直接保存黄色划线，不需要填写批注"><i class="c-dot-yellow"></i>划线</button>
         ${[['green', '绿色'], ['blue', '蓝色'], ['pink', '粉色']].map(([c, label]) => `
@@ -442,7 +462,7 @@
       fab: $('.nany-fab'), fabBadge: $('.nany-fab-badge'),
       sidebar: $('.nany-sidebar'), sbClose: $('.nany-sb-close'), sbCount: $('.nany-sb-count'),
       list: $('.nany-list'), empty: $('.nany-empty'), listBody: $('.nany-sb-body'), sbTitle: $('.nany-sb-title'),
-      thread: $('.nany-thread'), thTitle: $('.nany-th-title'), thClose: $('.nany-th-close'),
+      detail: $('.nany-detail'), thread: $('.nany-thread'), thTitle: $('.nany-th-title'), thClose: $('.nany-th-dismiss'), thEdit: $('.nany-th-edit'),
       quote: $('.nany-quote'), history: $('.nany-history'), status: $('.nany-status'),
       colors: $('.nany-colors'), input: $('.nany-composer textarea'),
       send: $('.nany-send'), del: $('.nany-del'),
@@ -523,7 +543,8 @@
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !engineOn || !ui) return;
         if (ui.dialog.open) return; // 对话框交给原生 Esc
-        if (sidebarOpen()) setSidebar(false);
+        if (detailOpen()) closeDiscussion();
+        else if (sidebarOpen()) setSidebar(false);
       });
     }
     ui.toolbar.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -611,42 +632,76 @@
 
   // ---------- 侧栏 ----------
   function sidebarOpen() { return ui && !ui.sidebar.hidden; }
-  function setSidebar(open) {
-    if (!ui) return;
-    const wasOpen = sidebarOpen();
-    if (!open && wasOpen && discussion && !ui.thread.hidden) {
+  function detailOpen() { return ui && !ui.detail.hidden; }
+  function hideDetail() {
+    if (!detailOpen()) return;
+    if (discussion) {
       discussion.savedScrollTop = ui.history.scrollTop;
       discussion.followBottom = ui.history.scrollHeight - ui.history.scrollTop - ui.history.clientHeight < 24;
     }
+    ui.detail.hidden = true;
+    renderAnnotationList();
+  }
+  function showDetail() {
+    if (!ui || !discussion) return;
+    const wasOpen = detailOpen();
+    ui.detail.hidden = false;
+    if (!wasOpen) ui.history.scrollTop = discussion.followBottom ? ui.history.scrollHeight : (discussion.savedScrollTop ?? 0);
+    renderAnnotationList();
+  }
+  function setSidebar(open) {
+    if (!ui) return;
+    if (!open) {
+      selectionRevision++;
+      hideDetail();
+    }
     ui.sidebar.hidden = !open;
     ui.fab.classList.toggle('active', open);
-    if (open) {
-      renderAnnotationList();
-      if (!wasOpen && discussion && !ui.thread.hidden) {
-        ui.history.scrollTop = discussion.followBottom ? ui.history.scrollHeight : (discussion.savedScrollTop ?? 0);
-      }
-    }
+    if (open) renderAnnotationList();
   }
   function toggleSidebar() { setSidebar(!sidebarOpen()); }
+
+  // 定位与查看详情分开：纯划线不自动弹窗，明确点击「问 AI」才开始讨论。
+  function hasDetails(a) {
+    return !!(a.note || summaries.has(a.id) || a.discussion_count ||
+      (discussion?.annotation?.id === a.id && discussion.turns.length));
+  }
+  async function activateAnnotation(a, forceDetail = false) {
+    if (!ui) return;
+    const revision = ++selectionRevision;
+    const page = bootToken;
+    selectedId = a.id;
+    setSidebar(true);
+    if (a.loc.status !== 'orphaned') focusAnno(a.id);
+    if (forceDetail || hasDetails(a)) {
+      openDiscussion(a, null, forceDetail);
+      return;
+    }
+    hideDetail();
+    renderAnnotationList();
+    // 列表与摘要并行加载，必要时直接检查历史，避免刚打开网页误判为纯划线。
+    try {
+      const data = await api(`/api/annotations/${a.id}/discussion`);
+      if (!ui || page !== bootToken || revision !== selectionRevision || !sidebarOpen()) return;
+      if (data.turns?.length) openDiscussion(a, null, false, data);
+    } catch { /* 定位成功不依赖讨论接口；用户可手动打开详情重试。 */ }
+  }
 
   const stateLabels = { pending: 'AI 回复中', failed: '回复失败' };
   function renderAnnotationList() {
     if (!ui) return;
-    // 讨论占满面板；返回列表时才显示全部划线，避免列表挤压回复阅读区。
-    const inThread = !ui.thread.hidden;
-    ui.listBody.hidden = inThread;
-    ui.sbTitle.hidden = inThread;
-    ui.thTitle.hidden = !inThread;
-    ui.thClose.hidden = !inThread;
     ui.sbCount.textContent = annos.length ? `· ${annos.length}` : '';
     ui.fabBadge.textContent = String(annos.length);
     ui.fabBadge.hidden = !annos.length;
     ui.empty.hidden = annos.length > 0;
+    const oldTop = ui.listBody.scrollTop;
     ui.list.replaceChildren();
     const ordered = [...annos].sort((a, b) => (a.loc.start ?? Infinity) - (b.loc.start ?? Infinity));
     for (const annotation of ordered) {
       const li = document.createElement('li');
       li.className = 'nany-item';
+      const active = selectedId === annotation.id;
+      li.classList.toggle('active', active);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'nany-item-title';
@@ -656,25 +711,54 @@
       badge.className = 'nany-item-badge';
       btn.append(text, badge);
       li.append(btn);
-      btn.addEventListener('click', () => {
-        const s = summaries.get(annotation.id);
-        if (annotation.note && !s && !annotation.discussion_count) { openNoteDialog(annotation); return; }
-        if (discussion && discussion.annotation === annotation) { closeDiscussion(); return; }
-        openDiscussion(annotation);
-        if (annotation.loc.status !== 'orphaned') focusAnno(annotation.id);
-      });
-      ui.list.append(li);
+      btn.addEventListener('click', () => activateAnnotation(annotation));
       const summary = summaries.get(annotation.id);
       const state = summary?.state || '';
-      text.textContent = (summary?.title || annotation.exact).replace(/\s+/g, ' ').trim().slice(0, 140);
+      text.textContent = annotation.exact.replace(/\s+/g, ' ').trim().slice(0, 140);
       const miss = annotation.loc.status === 'orphaned' ? '未定位' : '';
       badge.textContent = [stateLabels[state] || (summary ? '讨论' : annotation.note ? '批注' : '划线'), miss].filter(Boolean).join(' · ');
       badge.dataset.state = state;
       badge.hidden = !badge.textContent;
-      btn.title = text.textContent;
-      btn.setAttribute('aria-expanded', String(discussion?.annotation === annotation));
-      btn.classList.toggle('active', discussion?.annotation === annotation);
+      btn.title = annotation.exact;
+      btn.setAttribute('aria-expanded', String(detailOpen() && discussion?.annotation?.id === annotation.id));
+      btn.classList.toggle('active', active);
+      const actions = document.createElement('div');
+      actions.className = 'nany-item-actions';
+      const action = (label, fn, extra = '') => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'nany-item-action' + extra;
+        b.textContent = label;
+        b.addEventListener('click', fn);
+        actions.append(b);
+      };
+      action(hasDetails(annotation) ? '查看详情' : '问 AI', () => activateAnnotation(annotation, true));
+      action(annotation.note ? '编辑批注' : '写批注', () => openNoteDialog(annotation));
+      if (!summary && !annotation.note && !(discussion?.annotation?.id === annotation.id && (discussion.busy || discussion.turns.length))) {
+        action('删除', () => deleteAnnotation(annotation), ' delete');
+      }
+      li.append(actions);
+      ui.list.append(li);
     }
+    ui.listBody.scrollTop = oldTop;
+  }
+
+  async function deleteAnnotation(a) {
+    if (!confirm('确定删除这条划线及其讨论？')) return;
+    const page = bootToken;
+    try {
+      await api(`/api/annotations/${a.id}`, { method: 'DELETE' });
+      if (page !== bootToken || !ui) return;
+      unwrap(a.id);
+      annos = annos.filter(x => x.id !== a.id);
+      summaryRevision++;
+      summaries.delete(a.id);
+      if (selectedId === a.id) { selectedId = null; selectionRevision++; }
+      if (discussion?.annotation?.id === a.id) { hideDetail(); discussion = null; }
+      renderAnnotationList();
+      notifyBadge();
+      toast('已删除');
+    } catch (e) { if (page === bootToken) toast('删除失败：' + e.message); }
   }
 
   // ---------- 批注（本地笔记）对话框 ----------
@@ -707,6 +791,10 @@
           const { annotation } = await api(`/api/annotations/${noteTarget.id}`, { method: 'PATCH', body: { note, color } });
           Object.assign(noteTarget, { note: annotation.note, color: annotation.color });
           restyleMarks(noteTarget);
+          if (discussion?.annotation?.id === noteTarget.id) {
+            discussion.annotation = noteTarget;
+            renderDiscussion(discussion);
+          }
           renderAnnotationList();
         } else {
           await create(noteSelection, color, undefined, note);
@@ -775,7 +863,9 @@
       else if (turn !== last) addMessage('AI', '这轮没有收到回复', 'legacy');
     }
     // 读旧回复时不强制跳到最新消息；仅在原本位于底部时自动跟随。
-    if (sidebarOpen()) ui.history.scrollTop = atEnd ? ui.history.scrollHeight : previousTop;
+    if (detailOpen()) ui.history.scrollTop = atEnd ? ui.history.scrollHeight : previousTop;
+    ui.thTitle.textContent = d.annotation?.note && !d.turns.length ? '批注详情' : 'AI 讨论';
+    ui.thEdit.hidden = !d.annotation;
     const pendingReply = last?.state === 'pending';
     ui.input.disabled = d.busy || pendingReply || !d.configured;
     ui.send.disabled = ui.input.disabled;
@@ -790,20 +880,27 @@
     ui.status.classList.toggle('err', !!(d.message || last?.state === 'failed' || !d.configured));
   }
 
-  function openDiscussion(annotation, selection, focusInput = false) {
+  function openDiscussion(annotation, selection, focusInput = false, preloaded = null) {
     if (!ui) return;
     hideToolbar(true);
+    selectionRevision++;
+    selectedId = annotation?.id ?? null;
     setSidebar(true);
-    if (annotation && discussion?.annotation === annotation) return;
+    if (annotation && discussion?.annotation?.id === annotation.id) {
+      discussion.annotation = annotation;
+      showDetail();
+      if (focusInput && !ui.input.disabled) ui.input.focus({ preventScroll: true });
+      return;
+    }
     const d = {
-      annotation, selection, turns: [],
-      configured: !annotation && !!settings.discussionReady,
-      busy: false, message: annotation ? '正在读取讨论…' : '', request: null,
+      annotation, selection, turns: preloaded?.turns ?? [],
+      configured: preloaded?.configured ?? (!annotation && !!settings.discussionReady),
+      busy: false, message: annotation && !preloaded ? '正在读取讨论…' : '', request: null,
     };
     discussion = d;
     ui.thTitle.textContent = 'AI 讨论';
     ui.quote.textContent = annotation ? annotation.exact : selection.exact;
-    ui.thread.hidden = false;
+    ui.detail.hidden = false;
     ui.history.replaceChildren();
     ui.history.scrollTop = 0;
     ui.input.value = '';
@@ -811,18 +908,19 @@
     renderDiscussion(d);
     renderAnnotationList();
     getSelection().removeAllRanges();
-    if (annotation) {
+    if (annotation && !preloaded) {
       refreshThread(d).then(() => {
         if (focusInput && discussion === d && ui && !ui.input.disabled) ui.input.focus({ preventScroll: true });
       });
-    } else if (d.configured) ui.input.focus({ preventScroll: true });
+    } else {
+      if (preloaded) updateThreadSummary(d);
+      if (focusInput && d.configured) ui.input.focus({ preventScroll: true });
+    }
   }
 
   function closeDiscussion() {
-    discussion = null;
-    if (!ui) return;
-    ui.thread.hidden = true;
-    renderAnnotationList();
+    selectionRevision++;
+    hideDetail();
   }
 
   function updateThreadSummary(d) {
@@ -872,6 +970,7 @@
     let stale = false;
     try {
       const { discussions } = await api(`/api/discussions?url=${encodeURIComponent(key)}`);
+      if (key !== urlKey || !engineOn) return;
       stale = revision !== summaryRevision;
       if (stale) return;
       summaries.clear();
@@ -893,6 +992,7 @@
   function installDiscussion() {
     initMarkdown();
     ui.thClose.addEventListener('click', closeDiscussion);
+    ui.thEdit.addEventListener('click', () => { if (discussion?.annotation) openNoteDialog(discussion.annotation); });
     ui.sbClose.addEventListener('click', () => setSidebar(false));
     ui.fab.addEventListener('click', toggleSidebar);
     ui.input.addEventListener('input', () => {
@@ -934,27 +1034,8 @@
         schedulePoll();
       }
     });
-    ui.del.addEventListener('click', async () => {
-      const d = discussion, a = d?.annotation;
-      if (!a) return;
-      if (!confirm('确定删除这条划线及其讨论？')) return;
-      d.busy = true;
-      renderDiscussion(d);
-      try {
-        await api(`/api/annotations/${a.id}`, { method: 'DELETE' });
-        unwrap(a.id);
-        annos = annos.filter((x) => x.id !== a.id);
-        summaryRevision++;
-        summaries.delete(a.id);
-        if (discussion === d) closeDiscussion();
-        renderAnnotationList();
-        notifyBadge();
-        toast('已删除');
-      } catch (err) {
-        d.message = err.message;
-        d.busy = false;
-        renderDiscussion(d);
-      }
+    ui.del.addEventListener('click', () => {
+      if (discussion?.annotation && !ui.del.disabled) deleteAnnotation(discussion.annotation);
     });
   }
 
@@ -974,14 +1055,12 @@
         if (sidebarOpen()) setSidebar(false);
         return;
       }
-      // 再点当前划线时收起整个侧栏；保留讨论对象和未发送的输入。
-      // 用 id 比较，避免重新锚定后 annotation 对象引用变化导致切换失效。
-      if (discussion?.annotation?.id === a.id) {
-        setSidebar(!sidebarOpen());
+      // 再点当前划线收起列表与详情，点击不同划线则定位并按需展开详情。
+      if (selectedId === a.id && sidebarOpen()) {
+        setSidebar(false);
         return;
       }
-      openDiscussion(a);
-      focusAnno(a.id);
+      activateAnnotation(a);
     }, true);
   }
 
@@ -1004,13 +1083,15 @@
     urlKey = now;
     const token = ++bootToken;
     clearTimeout(pollTimer);
+    setSidebar(false);
     discussion = null;
+    selectedId = null;
     setTimeout(async () => {
       if (token !== bootToken || !engineOn) return;
       applying++;
       try { unwrapAll(); } finally { applying--; }
       annos = []; summaries.clear(); summaryRevision++;
-      if (ui) { ui.thread.hidden = true; renderAnnotationList(); }
+      if (ui) { ui.detail.hidden = true; renderAnnotationList(); }
       await loadAnnotations();
     }, 500);
   }
@@ -1075,7 +1156,7 @@
     applying++;
     try { unwrapAll(); } finally { applying--; }
     annos = []; summaries.clear(); summaryRevision++;
-    discussion = null; pending = null;
+    discussion = null; pending = null; selectedId = null; selectionRevision++;
     dismissedSelection = '';
     if (ui) { ui.host.remove(); ui = null; }
     chrome.runtime.sendMessage({ type: 'loaded', count: 0 }).catch(() => {});

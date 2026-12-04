@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Notes Anywhere",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "在任意网页划线、写批注、与 AI 讨论选中内容。数据保存在你自己的 Cloudflare 后端。",
   "minimum_chrome_version": "116",
   "icons": {
