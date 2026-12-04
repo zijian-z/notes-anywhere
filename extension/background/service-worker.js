@@ -25,7 +25,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             authorization: `Bearer ${token}`,
             ...(msg.body != null ? { 'content-type': 'application/json' } : {}),
           },
-          body: msg.body != null ? JSON.stringify(msg.body) : undefined,
+          // 消息体优先使用对象；已序列化字符串直接转发，避免重复编码。
+          body: msg.body == null ? undefined : typeof msg.body === 'string' ? msg.body : JSON.stringify(msg.body),
         });
         const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
         sendResponse({ ok: r.ok, status: r.status, data });

@@ -284,7 +284,12 @@
     .nany-dlg-quote { margin: 0 0 10px; padding: 8px 10px; background: #fff7dd; border-radius: 6px; font-size: 12.5px;
       color: #5c5100; max-height: 72px; overflow-y: auto; white-space: pre-wrap; }
     .nany-dlg-form textarea { width: 100%; min-height: 88px; border: 1px solid #dfe3e8; border-radius: 8px; padding: 8px 10px; font: inherit; }
-    .nany-dlg-colors { display: flex; gap: 12px; margin: 10px 0 14px; }
+    .nany-dlg-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 14px; }
+    .nany-dlg-colors label { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .nany-dlg-colors input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .nany-dlg-colors .dot { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(31,35,40,.18); }
+    .nany-dlg-colors input:checked + .dot { outline: 2px solid #2f6fed; outline-offset: 2px; }
+    .nany-dlg-colors input:focus-visible + .dot { outline: 2px dashed #2f6fed; outline-offset: 3px; }
     .nany-dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
     .nany-btn-plain { background: transparent; color: #57606a; border: 1px solid #dfe3e8; border-radius: 8px; padding: 7px 14px; }
     .nany-btn-plain:hover { background: #f4f6f8; }
@@ -388,9 +393,9 @@
           <blockquote class="nany-dlg-quote"></blockquote>
           <textarea placeholder="写下你的想法（仅保存，不发送给 AI）…"></textarea>
           <div class="nany-dlg-colors">
-            ${['yellow', 'green', 'blue', 'pink'].map((c) => `
+            ${[['yellow', '黄色'], ['green', '绿色'], ['blue', '蓝色'], ['pink', '粉色']].map(([c, label]) => `
               <label><input type="radio" name="nany-dlg-color" value="${c}" ${c === 'yellow' ? 'checked' : ''}>
-              <span class="dot c-dot-${c}"></span></label>`).join('')}
+                <span class="dot c-dot-${c}" aria-hidden="true"></span><span>${label}</span></label>`).join('')}
           </div>
           <div class="nany-dlg-actions">
             <button type="button" class="nany-btn-plain nany-dlg-cancel">取消</button>
@@ -530,7 +535,7 @@
       pos_start: sel.start, pos_end: sel.end, color, note,
       client_id: clientId ?? uuid(),
     };
-    const { annotation } = await api('/api/annotations', { method: 'POST', body: JSON.stringify(body) });
+    const { annotation } = await api('/api/annotations', { method: 'POST', body });
     const a = { ...annotation, loc: { status: 'anchored', start: sel.start, end: sel.end } };
     // 路由变化或停用后不把旧页面的结果插入当前页面。
     if (page !== bootToken || !engineOn) return a;
@@ -567,7 +572,7 @@
     } finally { applying--; }
     renderAnnotationList();
     notifyBadge();
-    if (reports.length) api('/api/annotations/status', { method: 'POST', body: JSON.stringify({ reports }) }).catch(() => {});
+    if (reports.length) api('/api/annotations/status', { method: 'POST', body: { reports } }).catch(() => {});
     refreshSummaries();
   }
 
@@ -654,7 +659,7 @@
       ui.dlgSave.textContent = '保存中…';
       try {
         if (noteTarget) {
-          const { annotation } = await api(`/api/annotations/${noteTarget.id}`, { method: 'PATCH', body: JSON.stringify({ note, color }) });
+          const { annotation } = await api(`/api/annotations/${noteTarget.id}`, { method: 'PATCH', body: { note, color } });
           Object.assign(noteTarget, { note: annotation.note, color: annotation.color });
           restyleMarks(noteTarget);
           renderAnnotationList();
@@ -865,7 +870,7 @@
           d.annotation = await create(d.selection, color, d.annotationId);
           renderAnnotationList();
         }
-        const { turn } = await api(discussionPath(d), { method: 'POST', body: JSON.stringify(request) });
+        const { turn } = await api(discussionPath(d), { method: 'POST', body: request });
         d.turns = d.turns.filter((t) => t.id !== turn.id).concat(turn);
         d.request = null;
         ui.input.value = '';

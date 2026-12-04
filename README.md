@@ -136,7 +136,7 @@ npm run dev                     # 自动建表，http://127.0.0.1:8787
 npm test                        # 另一个终端执行，自动启动独立本地测试服务
 cd ..
 
-node --test test/anchor.test.mjs
+node --test test/*.test.mjs
 node scripts/generate-icons.mjs
 ```
 
@@ -167,7 +167,7 @@ backend/              Cloudflare Worker + D1（无运行时依赖）
   src/ai.js           OpenAI 兼容接口调用
   migrations/         D1 迁移（部署自动执行）
   test/               后端 API e2e
-test/                 锚定单测、手动测试页
+test/                 锚定与 API 代理单测、手动测试页
 scripts/              图标生成
 ```
 

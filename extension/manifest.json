@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Notes Anywhere",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "在任意网页划线、写批注、与 AI 讨论选中内容。数据保存在你自己的 Cloudflare 后端。",
   "minimum_chrome_version": "116",
   "icons": {
@@ -10,8 +10,14 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background/service-worker.js"
   },
@@ -31,21 +37,29 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*", "file://*/*"],
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file://*/*"
+      ],
       "js": [
         "vendor/diff-match-patch.js",
         "vendor/markdown-it.js",
         "content/anchor.js",
         "content/annotate.js"
       ],
-      "css": ["content/content.css"],
+      "css": [
+        "content/content.css"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }
   ],
   "commands": {
     "toggle-sidebar": {
-      "suggested_key": { "default": "Alt+N" },
+      "suggested_key": {
+        "default": "Alt+N"
+      },
       "description": "打开或关闭批注侧栏"
     }
   }
