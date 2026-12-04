@@ -7,8 +7,7 @@
   "preview_urls": false,
   // 保留控制台上设置的变量/机密（AI_API_BASE_URL 等），不被 CI 部署覆盖清除
   "keep_vars": true,
-  // 省略 database_id：Wrangler / Deploy to Cloudflare 自动创建并绑定 D1。
-  // 已有实例可保留其真实 database_id；不要在公共模板里提交账户专属 ID。
+  // Cloudflare 自动创建并绑定 D1；公共模板不包含账户专属 database_id。
   "d1_databases": [
     {
       "binding": "DB",

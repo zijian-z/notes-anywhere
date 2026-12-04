@@ -1,6 +1,6 @@
 // 后端 API e2e：自动应用本地 D1 迁移、启动 wrangler dev 和一个 mock 模型服务，
 // 覆盖鉴权、批注 CRUD、幂等创建、锚定状态回写、AI 讨论（含失败重试）、导出与 CORS。
-// 运行：node test/api-e2e.mjs（首次运行前先在 backend/ 执行 npm install）
+// 运行：cd backend && npm test（首次运行前先执行 npm ci）
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -8,13 +8,15 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const BACKEND = join(ROOT, '..', 'backend');
+const BACKEND = join(ROOT, '..');
 const PORT = 8931, AI_PORT = 8932;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TOKEN = 'e2e-token';
+const STATE_DIR = mkdtempSync(join(tmpdir(), 'notes-anywhere-e2e-'));
 
 const wranglerBin = join(BACKEND, 'node_modules', '.bin', 'wrangler');
 const wranglerCmd = existsSync(wranglerBin) ? wranglerBin : 'npx';
@@ -91,19 +93,14 @@ async function waitForTurn(path, predicate, timeoutMs = 20_000) {
 let failed = false;
 try {
   console.log('▶ 应用本地 D1 迁移…');
-  await run(wranglerCmd, wranglerArgs(['d1', 'migrations', 'apply', 'DB', '--local']));
-  // 本地 D1 跨运行持久化，先清库保证测试可重复
-  await run(wranglerCmd, wranglerArgs([
-    'd1', 'execute', 'DB', '--local',
-    '--command', 'DELETE FROM discussion_turns; DELETE FROM annotations;',
-  ]));
+  await run(wranglerCmd, wranglerArgs(['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', STATE_DIR]));
 
   console.log('▶ 启动 mock 模型服务…');
   await new Promise((r) => mockAI.listen(AI_PORT, '127.0.0.1', r));
 
   console.log('▶ 启动 wrangler dev…');
   const dev = spawn(wranglerCmd, wranglerArgs([
-    'dev', '--port', String(PORT), '--config', 'wrangler.jsonc',
+    'dev', '--port', String(PORT), '--config', 'wrangler.jsonc', '--persist-to', STATE_DIR,
     '--var', `API_TOKEN:${TOKEN}`,
     '--var', 'AI_API_KEY:e2e-key',
     '--var', `AI_API_BASE_URL:http://127.0.0.1:${AI_PORT}`,
@@ -244,6 +241,13 @@ try {
   console.error('\n失败 ❌\n', e);
   process.exitCode = 1;
 } finally {
-  for (const c of children) c.kill('SIGTERM');
+  for (const c of children) {
+    if (c.exitCode === null && c.signalCode === null) {
+      const exited = new Promise(resolve => c.once('exit', resolve));
+      c.kill('SIGTERM');
+      await exited;
+    }
+  }
   mockAI.close();
+  rmSync(STATE_DIR, { recursive: true, force: true });
 }

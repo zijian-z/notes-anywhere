@@ -62,8 +62,11 @@ async function handle(request, env, ctx) {
   if (!pathname.startsWith('/api/')) return err(404, 'not found');
 
   try {
-    if (pathname === '/api/health') return json({ ok: true, service: 'notes-anywhere', time: now() });
-    if (pathname === '/api/me') return routeMe(request, env);
+    if (pathname === '/api/health') {
+      if (!env.API_TOKEN || !await databaseReady(env)) return err(503, '后端尚未就绪，请确认 API_TOKEN 和 D1 数据库迁移');
+      return json({ ok: true, service: 'notes-anywhere', time: now() });
+    }
+    if (pathname === '/api/me') return await routeMe(request, env);
     if (pathname === '/api/annotations') {
       if (request.method === 'GET') return await routeList(request, env);
       if (request.method === 'POST') return await routeCreate(request, env);
@@ -97,9 +100,24 @@ async function body(request) {
 
 // ---- 路由 ----
 
-function routeMe(request, env) {
+async function databaseReady(env) {
+  if (!env.DB) return false;
+  try {
+    await env.DB.batch([
+      env.DB.prepare('SELECT id FROM annotations LIMIT 1'),
+      env.DB.prepare('SELECT id FROM discussion_turns LIMIT 1'),
+    ]);
+    return true;
+  } catch (e) {
+    console.error('D1 readiness check failed:', e);
+    return false;
+  }
+}
+
+async function routeMe(request, env) {
   const owner = auth(request, env);
   if (!owner) return err(401, '需要配置有效的 API Token');
+  if (!await databaseReady(env)) return err(503, 'D1 数据库未初始化，请检查部署日志');
   return json({ owner, ai_configured: !!aiConfig(env) });
 }
 

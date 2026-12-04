@@ -40,59 +40,31 @@
 
 ## 快速开始
 
-### 1. 部署后端
-
-推荐使用 Cloudflare 一键部署（免费账号即可；不需要本地 Node.js）。
+### 1. 一键部署后端
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zijian-z/notes-anywhere/tree/main/backend)
 
-1. 登录 Cloudflare 并授权 GitHub，按提示创建自己的后端仓库和 Worker。可以自定义 Worker 和 D1 名称。
-2. D1 会自动创建并绑定到 `DB`；部署命令 `npm run deploy` 会应用远程迁移，无需手动建表或复制 database_id。
-3. 在部署页面填写自己生成的长随机 `API_TOKEN`（例如 `openssl rand -hex 32`），保存好。若部署页面没有提示，到 Worker 的 Settings → Variables and Secrets 添加类型为 Secret 的 `API_TOKEN`。不要使用示例值或把令牌提交到 GitHub。
-4. AI 是可选功能：不需要时留空；需要时配置 `AI_API_BASE_URL`、`AI_MODEL` 和 Secret `AI_API_KEY`。
-5. 部署成功后复制 Worker 地址（形如 `https://notes-anywhere.<你的子域>.workers.dev`）。
+1. 点击上方按钮，登录 Cloudflare、授权 GitHub，选择自己的仓库名称和 Worker 名称。
+2. 在部署页面填写 `API_TOKEN`：自己生成一个长随机字符串（例如使用 `openssl rand -hex 32`），妥善保存，稍后插件会用到同一个值。
+3. 保持自动识别的部署命令 `npm run deploy`，点击部署。Cloudflare 会自动创建 D1、绑定为 `DB`，部署 Worker 并执行数据库迁移。
+4. 部署成功后复制 Worker 地址（形如 `https://notes-anywhere.<你的子域>.workers.dev`），访问其 `/api/health`，看到 `"ok": true` 即表示后端已就绪。
 
-按钮只复制 `backend/` 到你自己的后端仓库；浏览器插件仍从本仓库下载并按下一节安装。
+无需安装 Node.js、手动创建数据库、填写数据库 ID 或执行 SQL。后续向自己部署的后端仓库推送代码时，同一部署命令会自动应用新的迁移。
 
-#### 已有 GitHub 仓库 / Cloudflare 控制台连接部署
+如需 AI 讨论功能，在 Worker → Settings → Variables and Secrets 添加下面三项运行时配置。只使用划线和批注时不需要添加。
 
-在 Workers & Pages 创建 Worker 并连接仓库（不是 Pages 项目），在构建设置中使用：
+| 名称 | 类型 | 示例 |
+| --- | --- | --- |
+| `AI_API_BASE_URL` | Text | `https://api.deepseek.com` |
+| `AI_MODEL` | Text | `deepseek-chat` |
+| `AI_API_KEY` | Secret | 你自己的模型供应商 API Key |
 
-| 设置 | 值 |
-| --- | --- |
-| Root directory | `backend`（如果使用上述按钮创建的独立后端仓库，则为根目录） |
-| Build command | 留空（Workers Builds 自动安装依赖） |
-| Deploy command | `npm run deploy` |
-| Production branch | `main`（或你的生产分支） |
-
-不要把生产部署命令配置到非生产分支；不需要预览时关闭非生产分支构建。自定义构建 API Token 需有 Workers Scripts Edit 和 D1 Edit 权限。运行时 Secret 在 Worker 设置中配置，不是 Build 环境变量。
-
-#### 命令行部署
-
-前置条件：[Node.js 22+](https://nodejs.org/) 和 Cloudflare 账号。
-
-```bash
-cd backend
-npm ci
-npm run setup
-```
-
-首次运行会检查登录、部署 Worker（自动创建或复用 D1）、应用迁移，并生成随机 API_TOKEN（已存在则保留）；可选配置 AI。之后更新只需：
-
-```bash
-npm run deploy
-```
-
-非交互 CI 使用 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 认证并运行 `npm run deploy`，运行时 API_TOKEN 在控制台提前配置。若用 `npm run setup` 非交互首次初始化，需提供 `NA_API_TOKEN`，不会在日志中打印该令牌。AI 可通过控制台配置，或通过 setup 的交互选项 / `NA_AI_BASE_URL`、`NA_AI_MODEL`、`NA_AI_API_KEY`（三项同时提供）；setup 将 AI 配置作为运行时 Secret 保存。若已在 Wrangler 的 vars 中管理 AI 地址和模型，继续用原方式管理，不要混用。
-
-#### 已部署实例升级
-
-不要删除已有 D1。升级前在 Worker 的 Settings → Bindings 确认 `DB` 对应的库；默认名称为 `notes-anywhere`。若曾改名或指定了不同数据库，请保留自己的真实 `database_name` 和 `database_id`，确保部署及迁移指向原库。公共模板故意省略 ID，Wrangler 可能在本地自动回填，不需要提交到公共上游仓库。迁移可重复执行，不会清空历史批注。已有 Cloudflare 构建配置需手动把 Deploy command 从 `npx wrangler deploy` 改为 `npm run deploy`。
+一键部署会将独立的 `backend/` 复制到你自己的 GitHub 仓库，不会修改本项目。浏览器插件从本项目下载并按下一节安装。
 
 ### 2. 安装插件（开发者模式加载）
 
-1. 打开 `chrome://extensions`，右上角开启 **开发者模式**。
-2. 点击 **加载已解压的扩展程序**，选择本仓库的 `extension/` 目录。
+1. [下载项目 ZIP](https://github.com/zijian-z/notes-anywhere/archive/refs/heads/main.zip) 并解压。
+2. 打开 `chrome://extensions`，右上角开启 **开发者模式**，点击 **加载已解压的扩展程序**，选择解压后的 `extension/` 目录。
 3. 点击插件图标 → **去配置**，填入后端地址和 `API_TOKEN`，点 **测试连接** 看到绿色提示即可。
 
 ### 3. 开始使用
@@ -128,12 +100,12 @@ npm run deploy
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 存活检查（无鉴权） |
+| GET | `/api/health` | 后端就绪检查（D1 表与访问令牌已配置，无鉴权） |
 | GET | `/api/me` | 当前身份与 AI 是否已配置 |
 | GET | `/api/annotations?url=` | 某页面的批注列表（url 为归一化后的值） |
 | POST | `/api/annotations` | 新建批注（支持 `client_id` 幂等重试） |
 | PATCH | `/api/annotations/:id` | 修改 note / color / resolved |
-| DELETE | `/api/annotations/:id` | 软删除（连带头走讨论） |
+| DELETE | `/api/annotations/:id` | 软删除（连带删除讨论） |
 | POST | `/api/annotations/status` | 前端回写锚定状态（anchored / fuzzy / orphaned） |
 | GET / POST | `/api/annotations/:id/discussion` | 读取讨论轮次 / 提交问题并触发后台生成 |
 | GET | `/api/discussions?url=` | 本页各批注的讨论摘要（用于列表徽标与轮询） |
@@ -154,22 +126,21 @@ URL 归一化：去掉 hash 与 `utm_*`、`fbclid`、`gclid` 等常见跟踪参�
 
 ## 本地开发与测试
 
+开发者需要 Node.js 22+。以下命令均从项目根目录执行：
+
 ```bash
-# 后端：本地开发（wrangler dev + 本地 D1）
 cd backend
-cp .dev.vars.example .dev.vars      # 填入本地变量
-npm run db:migrate:local
-npm run dev                          # http://127.0.0.1:8787
+npm ci
+cp .dev.vars.example .dev.vars   # 填写本地 API_TOKEN；AI 配置可选
+npm run dev                     # 自动建表，http://127.0.0.1:8787
+npm test                        # 另一个终端执行，自动启动独立本地测试服务
+cd ..
 
-# 锚定算法单测（无依赖）
 node --test test/anchor.test.mjs
-
-# 后端 API e2e（自动起 wrangler dev + mock 模型服务，覆盖鉴权/CRUD/AI/导出/CORS）
-cd backend && npm test
-
-# 重新生成图标
 node scripts/generate-icons.mjs
 ```
+
+本地 AI 调试可在 `backend/.dev.vars` 中另加 `AI_API_BASE_URL`、`AI_MODEL`、`AI_API_KEY`。不要提交此文件。
 
 插件改动后在 `chrome://extensions` 点击刷新即可；如需在本地文件页面上测试，请在插件详情里开启“允许访问文件网址”。
 
@@ -192,11 +163,11 @@ extension/            Chrome 插件（MV3，无构建步骤）
   options/ popup/     选项页与弹窗
   vendor/             diff-match-patch、markdown-it（含许可证）
 backend/              Cloudflare Worker + D1（无运行时依赖）
-  scripts/setup.sh    CLI 初始化（可选）
   src/worker.js       路由、鉴权、CRUD、讨论状态机
   src/ai.js           OpenAI 兼容接口调用
-  migrations/         D1 迁移
-test/                 锚定单测、API e2e、手动测试页
+  migrations/         D1 迁移（部署自动执行）
+  test/               后端 API e2e
+test/                 锚定单测、手动测试页
 scripts/              图标生成
 ```
 
