@@ -207,6 +207,9 @@
     .nany-tb-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: none; background: #fff; color: #1f2328; font-size: 13px; white-space: nowrap; }
     .nany-tb-btn:hover { background: #f4f6f8; }
     .nany-tb-btn.ai { color: #2f6fed; font-weight: 600; }
+    .nany-tb-btn.highlight { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .nany-tb-btn.highlight i { display: inline-block; width: 13px; height: 13px; border-radius: 3px; }
+    .nany-tb-btn.note { color: #6b7280; }
     .nany-tb-sep { width: 1px; height: 18px; margin: 0 4px; background: rgba(31,35,40,.15); }
     .nany-tb-x { width: 24px; height: 24px; border: none; background: transparent; color: #6b7280; border-radius: 6px; font-size: 13px; }
     .nany-tb-x:hover { background: #f4f6f8; }
@@ -297,6 +300,8 @@
       .nany-root { color: #e6e8eb; }
       .nany-toolbar, .nany-sidebar { background: #1c2127; }
       .nany-tb-dot, .nany-tb-btn { background: transparent; color: #e6e8eb; }
+      .nany-tb-btn.ai { color: #8ab4ff; }
+      .nany-tb-btn.note { color: #b4bdc9; }
       .nany-tb-dot:hover, .nany-tb-btn:hover, .nany-item-title:hover, .nany-ibtn:hover { background: #262c34; }
       .nany-sb-head, .nany-thread { border-color: #2a3038; }
       .nany-thread { background: #191e23; }
@@ -344,7 +349,7 @@
         </header>
         <div class="nany-sb-body">
           <ul class="nany-list"></ul>
-          <p class="nany-empty">本页暂无批注。选中正文即可划线、写批注或与 AI 讨论。</p>
+          <p class="nany-empty">本页暂无划线。选中正文即可直接划线或与 AI 讨论，批注可选。</p>
         </div>
         <section class="nany-thread" hidden>
           <header class="nany-th-head">
@@ -369,11 +374,12 @@
         </section>
       </aside>
       <div class="nany-toolbar" hidden>
-        ${['yellow', 'green', 'blue', 'pink'].map((c) => `
-          <button type="button" class="nany-tb-dot" data-color="${c}" title="划线"><i class="c-dot-${c}"></i></button>`).join('')}
+        <button type="button" class="nany-tb-btn highlight" data-color="yellow" title="直接保存黄色划线，不需要填写批注"><i class="c-dot-yellow"></i>划线</button>
+        ${[['green', '绿色'], ['blue', '蓝色'], ['pink', '粉色']].map(([c, label]) => `
+          <button type="button" class="nany-tb-dot" data-color="${c}" title="${label}划线" aria-label="${label}划线"><i class="c-dot-${c}"></i></button>`).join('')}
         <span class="nany-tb-sep"></span>
-        <button type="button" class="nany-tb-btn" data-act="note">批注</button>
-        <button type="button" class="nany-tb-btn ai" data-act="discussion">问 AI</button>
+        <button type="button" class="nany-tb-btn ai" data-act="discussion" title="保存划线并与 AI 讨论">问 AI</button>
+        <button type="button" class="nany-tb-btn note" data-act="note" title="可选：写下自己的想法">批注</button>
         <button type="button" class="nany-tb-x" title="收起">✕</button>
       </div>
       <dialog class="nany-dialog">
@@ -444,7 +450,7 @@
     if (ui) ui.toolbar.hidden = true;
   }
   function showToolbar() {
-    if (!ui || sidebarOpen()) return hideToolbar();
+    if (!ui || ui.dialog.open) return hideToolbar();
     const s = currentSelection();
     if (!s || selectionKey(s) === dismissedSelection) return hideToolbar();
     pending = s;
@@ -495,19 +501,27 @@
     if (!b || !pending) return;
     if (b.classList.contains('nany-tb-x')) { hideToolbar(true); getSelection().removeAllRanges(); return; }
     const selected = pending;
+    const page = bootToken;
     hideToolbar(true);
-    if (b.dataset.color) {
-      try { await create(selected, b.dataset.color, undefined, ''); toast('已保存划线'); }
-      catch (err) { toast('保存失败：' + err.message); }
+    pending = null;
+    if (b.dataset.color || b.dataset.act === 'discussion') {
+      // 两个主要操作都直接保存空 note；仅点击“问 AI”才打开讨论，不自动发请求。
+      try {
+        const a = await create(selected, b.dataset.color || 'yellow', undefined, '');
+        if (!ui || page !== bootToken) return;
+        toast('已保存划线');
+        if (b.dataset.act === 'discussion') openDiscussion(a, null, true);
+      } catch (err) {
+        if (page === bootToken) toast('保存失败：' + err.message);
+      }
     } else if (b.dataset.act === 'note') {
       openNoteDialog(null, selected);
-    } else if (b.dataset.act === 'discussion') {
-      openDiscussion(null, selected);
     }
   }
 
   // ---------- 数据 ----------
   async function create(sel, color, clientId, note = '') {
+    const page = bootToken;
     const idx = sel.idx || buildIndex();
     const h = headingAt(headingPositions(idx), sel.start);
     const body = {
@@ -518,6 +532,8 @@
     };
     const { annotation } = await api('/api/annotations', { method: 'POST', body: JSON.stringify(body) });
     const a = { ...annotation, loc: { status: 'anchored', start: sel.start, end: sel.end } };
+    // 路由变化或停用后不把旧页面的结果插入当前页面。
+    if (page !== bootToken || !engineOn) return a;
     annos.push(a);
     applying++;
     try { wrap(idx, sel.start, sel.end, a); } finally { applying--; }
@@ -602,7 +618,7 @@
       const state = summary?.state || '';
       text.textContent = (summary?.title || annotation.exact).replace(/\s+/g, ' ').trim().slice(0, 140);
       const miss = annotation.loc.status === 'orphaned' ? '未定位' : '';
-      badge.textContent = [stateLabels[state] || '', miss].filter(Boolean).join(' · ');
+      badge.textContent = [stateLabels[state] || (summary ? '讨论' : annotation.note ? '批注' : '划线'), miss].filter(Boolean).join(' · ');
       badge.dataset.state = state;
       badge.hidden = !badge.textContent;
       btn.title = text.textContent;
@@ -718,11 +734,11 @@
     ui.status.textContent = d.message
       || (pendingReply ? 'AI 正在回复… 可以继续阅读，回复后会自动出现。' : '')
       || (last?.state === 'failed' ? (last.error || '这轮没有收到回复，可以重试。') : '')
-      || (!d.configured && !d.annotation ? '后端未配置 AI 接口，无法发起讨论。' : '');
-    ui.status.classList.toggle('err', !!(d.message || last?.state === 'failed' || (!d.configured && !d.annotation)));
+      || (!d.configured ? '后端未配置 AI 接口，划线已保存，配置后即可讨论。' : '');
+    ui.status.classList.toggle('err', !!(d.message || last?.state === 'failed' || !d.configured));
   }
 
-  function openDiscussion(annotation, selection) {
+  function openDiscussion(annotation, selection, focusInput = false) {
     if (!ui) return;
     hideToolbar(true);
     setSidebar(true);
@@ -741,8 +757,11 @@
     renderDiscussion(d);
     renderAnnotationList();
     getSelection().removeAllRanges();
-    if (annotation) refreshThread(d);
-    else if (d.configured) ui.input.focus({ preventScroll: true });
+    if (annotation) {
+      refreshThread(d).then(() => {
+        if (focusInput && discussion === d && ui && !ui.input.disabled) ui.input.focus({ preventScroll: true });
+      });
+    } else if (d.configured) ui.input.focus({ preventScroll: true });
   }
 
   function closeDiscussion() {
