@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes Anywhere 选项</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="page">
+    <h1>Notes Anywhere 选项</h1>
+
+    <section class="card">
+      <h2>后端连接</h2>
+      <p class="hint">填写你自己部署的 Cloudflare Worker 地址与访问令牌。所有数据只保存在你的后端。</p>
+      <form id="conn-form">
+        <label class="field">
+          <span>后端地址</span>
+          <input type="url" id="server-url" placeholder="https://notes-anywhere.<你的子域>.workers.dev" required>
+        </label>
+        <label class="field">
+          <span>API Token</span>
+          <input type="password" id="token" placeholder="部署后端时设置的 API_TOKEN" autocomplete="off" required>
+        </label>
+        <div class="row">
+          <button type="submit" class="primary">保存</button>
+          <button type="button" id="test" class="plain">测试连接</button>
+          <span id="conn-status" class="status" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>停用的站点</h2>
+      <p class="hint">在这些站点上完全不加载划线功能。可在插件弹窗里用“本站启停”开关管理。</p>
+      <ul id="site-list" class="site-list"></ul>
+      <p id="site-empty" class="hint">暂无停用的站点。</p>
+    </section>
+
+    <section class="card">
+      <h2>快捷键</h2>
+      <p class="hint"><kbd>Alt+N</kbd> 打开/关闭批注侧栏。可在 <code>chrome://extensions/shortcuts</code> 修改。</p>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

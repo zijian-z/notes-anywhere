@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes Anywhere</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="pop">
+    <header class="head">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <b>Notes Anywhere</b>
+    </header>
+
+    <div id="setup" class="block" hidden>
+      <p>尚未配置后端。数据保存在你自己的 Cloudflare Worker 里。</p>
+      <button id="go-options" class="primary wide">去配置</button>
+    </div>
+
+    <div id="main" class="block" hidden>
+      <p class="stat"><span id="host" class="host"></span></p>
+      <p class="stat" id="count-line">本页批注 <b id="count">0</b> 条</p>
+      <div class="row">
+        <button id="toggle-sidebar" class="primary">打开批注侧栏</button>
+        <button id="toggle-site" class="plain">本站停用</button>
+      </div>
+      <p class="hint" id="site-hint">快捷键 Alt+N 也可开关侧栏。</p>
+      <p class="hint err" id="page-error" hidden></p>
+    </div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
