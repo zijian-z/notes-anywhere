@@ -918,7 +918,15 @@
       const m = e.target instanceof Element ? e.target.closest('mark.notes-anywhere') : null;
       if (!m || !getSelection().isCollapsed) return;
       const a = annos.find((x) => x.id === m.dataset.naId);
-      if (a) { openDiscussion(a); focusAnno(a.id); }
+      if (!a) return;
+      // 再点当前划线时收起整个侧栏；保留讨论对象和未发送的输入。
+      // 用 id 比较，避免重新锚定后 annotation 对象引用变化导致切换失效。
+      if (discussion?.annotation?.id === a.id) {
+        setSidebar(!sidebarOpen());
+        return;
+      }
+      openDiscussion(a);
+      focusAnno(a.id);
     });
   }
 
