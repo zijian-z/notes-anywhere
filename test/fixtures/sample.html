@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes Anywhere 手动测试页</title>
+  <!-- 故意用强攻击性样式对抗插件的 mark 样式，验证 !important 生效 -->
+  <style>
+    body { font: 16px/1.9 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #222; }
+    mark { background: purple !important; color: yellow !important; display: inline-block !important; }
+    h2 { margin-top: 2em; }
+    pre { background: #f4f6f8; padding: 12px; border-radius: 8px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Notes Anywhere 手动测试页</h1>
+  <p>本页用于插件的本地手动验证。页面里的 <code>mark</code> 样式是故意写成对抗性的（紫色背景），用来确认插件高亮的 <code>!important</code> 样式能覆盖站点样式。</p>
+
+  <h2 id="hash-basics">一、基础划线</h2>
+  <p>HashMap 在 JDK 8 中使用数组加链表加红黑树的结构。当链表长度超过 8 且数组容量大于等于 64 时，链表会树化为红黑树，查询复杂度从 O(n) 降到 O(log n)。这段话可以用来测试选中、工具条、四种颜色划线和批注对话框。</p>
+
+  <h2>二、代码与列表</h2>
+  <p>下面是代码块，选中代码文字同样可以划线：</p>
+  <pre><code>Map&lt;String, Integer&gt; map = new HashMap&lt;&gt;(16);
+map.put("load", 0.75f);
+System.out.println(map.getOrDefault("miss", -1));</code></pre>
+  <ul>
+    <li>列表项一：ConcurrentHashMap 取消了分段锁，改用 CAS + synchronized。</li>
+    <li>列表项二：扩容时多线程协助迁移数据。</li>
+  </ul>
+
+  <h2>三、重复句与上下文</h2>
+  <p>注意线程安全。这段话出现了两次，用来验证“重复句子靠前后上下文定位到正确的那一处”。</p>
+  <p>中间隔了一段别的文字。xxxxxxxxxxxxxxxxxxxxxxxx。</p>
+  <p>注意线程安全。这是第二次出现，如果在这里划线，刷新后应回到第二处而不是第一处。</p>
+
+  <h2>四、SPA 模拟</h2>
+  <p><a href="#spa-1" onclick="history.pushState(null,'','#spa-1');return false;">点击模拟 SPA 跳转（pushState 改 hash 路由）</a>。
+  跳转后 URL 变化（归一化会去掉 hash，所以本页视为同一 URL），批注应保持；实际站点中路径变化时会自动重新加载对应页面的批注。</p>
+
+  <h2>五、验证清单</h2>
+  <ol>
+    <li>选中任意文字 → 出现工具条（四色划线 / 批注 / 问 AI）。</li>
+    <li>划线后刷新页面 → 高亮回到原位（含本页对抗性 <code>mark</code> 样式下仍显示插件颜色）。</li>
+    <li>点高亮 → 打开侧栏并定位；侧栏中点条目 → 正文滚动并闪烁。</li>
+    <li>写批注 → 高亮出现加粗下划线（has-note）。</li>
+    <li>问 AI → 发送后出现 pending 状态，mock 或真实模型回复后自动刷新（需要后端已配置 AI）。</li>
+    <li>Alt+N / 右下角按钮 / 弹窗按钮 → 三种方式开关侧栏。</li>
+    <li>弹窗里“本站停用” → 划线与 UI 全部消失；“本站启用”恢复。</li>
+  </ol>
+</body>
+</html>
