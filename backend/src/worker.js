@@ -85,6 +85,7 @@ async function handle(request, env, ctx) {
       if (request.method === 'POST') return await routeDiscussionPost(request, env, ctx, id);
     }
     if (pathname === '/api/discussions' && request.method === 'GET') return await routeDiscussionSummaries(request, env);
+    if (pathname === '/api/pages' && request.method === 'GET') return await routePages(request, env);
     if (pathname === '/api/sites' && request.method === 'GET') return await routeSites(request, env);
     if (pathname === '/api/export' && request.method === 'GET') return await routeExport(request, env);
     return err(404, 'not found');
@@ -204,6 +205,28 @@ async function routeDelete(request, env, id) {
     .bind(now(), now(), id, owner).run();
   if (!r.meta.changes) return err(404, '批注不存在');
   return json({ ok: true });
+}
+
+// Aggregate all live annotations by normalized URL; never fetch the quote or discussion content.
+async function routePages(request, env) {
+  const owner = auth(request, env);
+  if (!owner) return err(401, '需要配置有效的 API Token');
+  const { results } = await env.DB.prepare(`
+    SELECT a.url, a.origin,
+      (SELECT b.title FROM annotations b
+       WHERE b.owner=a.owner AND b.url=a.url AND b.deleted_at IS NULL
+         AND b.title IS NOT NULL AND b.title != ''
+       ORDER BY b.created_at DESC, b.id DESC LIMIT 1) AS title,
+      COUNT(*) AS count,
+      SUM(CASE WHEN trim(a.note, char(9,10,11,12,13,32,160,12288)) != '' THEN 1 ELSE 0 END) AS notes,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM discussion_turns t WHERE t.annotation_id=a.id AND t.owner=a.owner) THEN 1 ELSE 0 END) AS discussions,
+      MAX(a.updated_at) AS last_active
+    FROM annotations a
+    WHERE a.owner=? AND a.deleted_at IS NULL
+    GROUP BY a.owner, a.url, a.origin
+    ORDER BY count DESC, last_active DESC, a.url
+  `).bind(owner).all();
+  return json({ pages: results });
 }
 
 async function routeSites(request, env) {

@@ -38,6 +38,11 @@ async function refresh() {
     : '快捷键 Alt+N 也可开关侧栏。';
 }
 
+$('#dashboard').addEventListener('click', async () => {
+  await chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/index.html') });
+  window.close();
+});
+
 $('#go-options').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 $('#toggle-sidebar').addEventListener('click', async () => {

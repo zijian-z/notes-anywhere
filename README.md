@@ -17,6 +17,7 @@
 - **SPA 适配**：监听 `pushState` / `replaceState` / `popstate`，路由变化自动切换到新页面的批注；懒加载内容到位后自动重锚“未定位”的批注。
 - **样式隔离**：全部 UI 放在 Shadow DOM（adoptedStyleSheets），正文仅显示彩色下划线，无背景填充；划线样式 `!important` 注入，与站点样式互不干扰；自动适配深色模式。
 - **数据自主**：单文件 Worker + D1，无第三方依赖；`/api/export` 一键导出全部批注与讨论（JSON）。
+- **笔记总览**：点击插件图标 → 打开笔记总览，查看全部网页、划线数、含文字批注/AI 讨论的划线数与最近更新时间；按 URL/标题关键词或站点聚合，搜索、排序、点击标题在新标签页打开原文。分类规则每行填写 `分类名: 关键词, 关键词`，按第一条匹配归类，未命中进入未分类；规则仅保存在当前浏览器。新版后端通过 `/api/pages` 提供轻量统计，旧版后端自动回退到 `/api/export`（数据较多时建议更新后端），无需迁移数据库。
 - **站点开关**：弹窗一键停用/启用当前站点；快捷键 `Alt+N` 开关右侧划线列表。
 
 ## 架构
@@ -112,6 +113,7 @@
 | POST | `/api/annotations/status` | 前端回写锚定状态（anchored / fuzzy / orphaned） |
 | GET / POST | `/api/annotations/:id/discussion` | 读取讨论轮次 / 提交问题并触发后台生成 |
 | GET | `/api/discussions?url=` | 本页各批注的讨论摘要（用于列表徽标与轮询） |
+| GET | `/api/pages` | 按归一化 URL 聚合全部未删除划线，统计文字批注和 AI 讨论（按划线计数） |
 | GET | `/api/sites` | 按站点聚合的批注统计 |
 | GET | `/api/export` | 导出全部数据（`?include_deleted=1` 含已删除） |
 

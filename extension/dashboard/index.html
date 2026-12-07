@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>笔记总览 · Notes Anywhere</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<main>
+  <header class="header">
+    <div><span class="brand">NOTES ANYWHERE</span><h1>笔记总览</h1><p>回顾每个网页上的划线、批注和 AI 讨论。</p></div>
+    <div class="actions"><button id="settings">插件设置</button><button id="refresh">刷新数据</button></div>
+  </header>
+  <p id="status" role="status" aria-live="polite">正在加载…</p>
+  <section class="metrics" aria-label="全部笔记统计">
+    <div><span>网页数</span><strong id="pages">—</strong></div>
+    <div><span>划线总数</span><strong id="count">—</strong></div>
+    <div><span>含文字批注</span><strong id="notes">—</strong></div>
+    <div><span>含 AI 讨论</span><strong id="discussions">—</strong></div>
+  </section>
+  <section class="panel">
+    <div class="toolbar">
+      <label>搜索网页<input id="search" type="search" placeholder="输入标题或 URL 关键词"></label>
+      <label>聚合方式<select id="mode"><option value="keyword">关键词分类</option><option value="origin">按站点</option><option value="all">按 URL 列表</option></select></label>
+      <label>组内排序<select id="sort"><option value="count">划线数量</option><option value="recent">最近更新</option></select></label>
+    </div>
+    <details id="rules-panel">
+      <summary>管理关键词分类规则</summary>
+      <p>每行一个分类，格式：分类名: 关键词, 关键词。匹配 URL（含解码后地址）和网页标题，忽略大小写；多个关键词满足任意一个即可。按规则顺序匹配，只归入第一个分类。</p>
+      <label for="rules">分类规则（仅保存在本浏览器）</label>
+      <textarea id="rules" rows="5" placeholder="Java: java, jvm, spring&#10;大数据: spark, hive, kudu&#10;AI: agent, mcp, llm"></textarea>
+      <div class="actions"><button id="save-rules" class="primary">保存规则</button><span id="rule-status" role="status"></span></div>
+    </details>
+  </section>
+  <section aria-label="分类与网页列表">
+    <div class="section-title"><h2>网页分布</h2><span id="result-count"></span></div>
+    <div id="groups"></div>
+  </section>
+</main>
+<script type="module" src="dashboard.mjs"></script>
+</body>
+</html>

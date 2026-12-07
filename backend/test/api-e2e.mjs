@@ -227,6 +227,26 @@ try {
   assert.equal(exported.discussion.length, 2, '导出应包含两轮讨论');
   console.log('✔ 站点聚合与导出');
 
+  // ---- URL aggregation: multiple annotations and multiple turns count correctly ----
+  assert.equal((await api('/api/pages', {auth: false})).status, 401);
+  const extra = await api('/api/annotations', {method:'POST', body:{url, exact:'第二条划线', title:'更新标题'}});
+  assert.equal(extra.status, 201);
+  const another = await api('/api/annotations', {method:'POST', body:{url:'https://example.com/other', exact:'其他页面'}});
+  assert.equal(another.status, 201);
+  r = await api('/api/pages');
+  assert.equal(r.data.pages.length, 2);
+  const page = r.data.pages.find(p => p.url === anno.url);
+  assert.equal(page.count, 2);
+  assert.equal(page.notes, 1);
+  assert.equal(page.discussions, 1, '多轮讨论仍只算一条划线');
+  assert.equal(page.title, '更新标题');
+  await api('/api/annotations/' + extra.data.annotation.id, {method:'DELETE'});
+  await api('/api/annotations/' + another.data.annotation.id, {method:'DELETE'});
+  r = await api('/api/pages');
+  assert.equal(r.data.pages.length, 1);
+  assert.equal(r.data.pages[0].count, 1);
+  console.log('✔ URL 聚合、鉴权、软删除');
+
   // ---- 删除 ----
   r = await api(`/api/annotations/${anno.id}`, { method: 'DELETE' });
   assert.ok(r.data.ok);
@@ -234,6 +254,7 @@ try {
   assert.equal(r.data.annotations.length, 0, '删除后列表应为空');
   r = await api(threadPath);
   assert.equal(r.status, 404, '删除后讨论应 404');
+  assert.deepEqual((await api('/api/pages')).data.pages, []);
   console.log('✔ 删除');
 
   console.log('\n全部通过 ✅');
