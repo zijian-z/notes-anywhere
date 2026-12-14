@@ -67,8 +67,7 @@ function render() {
 }
 async function api(path) {
   if (!web) return chrome.runtime.sendMessage({ type: 'api', path });
-  const response = await fetch('/api/notes-anywhere' + path.slice(4), { redirect: 'error' });
-  return { ok: response.ok, status: response.status, data: await response.json() };
+  return window.NotesAnywhere.web.request(path);
 }
 async function refresh() {
   $('refresh').disabled = true;
@@ -95,7 +94,10 @@ async function refresh() {
     $('status').textContent = (loaded ? '刷新失败，当前显示上次数据：' : '加载失败：') + error.message;
   } finally { $('refresh').disabled = false; }
 }
-if (web) $('settings').hidden = true;
+if (web) {
+  $('settings').textContent = '连接设置';
+  $('settings').addEventListener('click', () => window.NotesAnywhere.web.openSettings());
+}
 else $('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('refresh').addEventListener('click', refresh);
 for (const id of ['search','mode','sort']) $(id).addEventListener(id==='search'?'input':'change',render);
@@ -119,6 +121,10 @@ async function init() {
     rules = parseRules($('rules').value);
   } catch(error) { $('rule-status').textContent = error.message; }
   if (!rules.length) $('rules-panel').open = true;
+  if (web && !window.NotesAnywhere.web.connection()) {
+    $('status').textContent = '请先在连接设置中填写后端地址和 API Token。';
+    return;
+  }
   await refresh();
 }
 init();

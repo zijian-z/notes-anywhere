@@ -38,7 +38,7 @@ function responseError(status, code) {
  * @param quote 选中内容上下文 { url, title, heading_text, exact }
  * @param history 之前已完成的轮次 [{ question, answer }]
  */
-export async function askAI({ url, key, model }, quote, history, question) {
+export async function askAI(config, quote, history, question) {
   const messages = [{
     role: 'system',
     content:
@@ -60,6 +60,10 @@ export async function askAI({ url, key, model }, quote, history, question) {
   const current = messages[messages.length - 1];
   current.content = `引用网页：${reference}\n\n我的问题：${current.content}`;
 
+  return completeAI(config, messages);
+}
+
+export async function completeAI({ url, key, model }, messages, limit = 24_000) {
   const isZai = new URL(url).hostname === 'api.z.ai';
   const options = url.includes('api.deepseek.com')
     ? { thinking: { type: 'disabled' } }
@@ -89,5 +93,5 @@ export async function askAI({ url, key, model }, quote, history, question) {
     const hint = choice?.finish_reason === 'length' ? '模型耗尽输出额度，未生成正文，可以缩短问题后重试' : '模型未返回正文，可以重试';
     throw new AIReplyError(hint);
   }
-  return answer.trim().slice(0, 24_000);
+  return answer.trim().slice(0, limit);
 }
