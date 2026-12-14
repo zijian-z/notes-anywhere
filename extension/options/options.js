@@ -6,6 +6,7 @@ async function load() {
   serverUrl.value = got.serverUrl || '';
   token.value = got.token || '';
   renderSites(got.disabledSites || []);
+  $('#guide-prompt').value = (await chrome.storage.local.get({ guidePrompt: '' })).guidePrompt;
 }
 
 function renderSites(sites) {
@@ -60,6 +61,12 @@ $('#test').addEventListener('click', async () => {
     statusEl.className = 'status err';
     statusEl.textContent = '失败：' + (res?.data?.error || '未知错误');
   }
+});
+
+$('#guide-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  await chrome.storage.local.set({ guidePrompt: $('#guide-prompt').value.trim() });
+  $('#guide-status').textContent = '已保存';
 });
 
 load();
