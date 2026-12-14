@@ -94,7 +94,8 @@ async function refresh() {
     $('status').textContent = (loaded ? '刷新失败，当前显示上次数据：' : '加载失败：') + error.message;
   } finally { $('refresh').disabled = false; }
 }
-if (web) {
+if (web && window.NotesAnywhere.web.managed) $('settings').hidden = true;
+else if (web) {
   $('settings').textContent = '连接设置';
   $('settings').addEventListener('click', () => window.NotesAnywhere.web.openSettings());
 }
