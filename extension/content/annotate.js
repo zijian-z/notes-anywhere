@@ -4,12 +4,17 @@
 // 网络请求统一经后台 Service Worker 代理（见 background/service-worker.js）。
 (function () {
   'use strict';
+  const embedded = document.documentElement.hasAttribute('data-notes-anywhere');
+  const web = !!document.currentScript?.hasAttribute('data-notes-anywhere-entry');
+  // Chrome content scripts use an isolated JS world but share this DOM marker.
+  if (embedded !== web) return;
   if (window.__notesAnywhereLoaded) return;
   window.__notesAnywhereLoaded = true;
 
   const anchor = window.NotesAnywhere && window.NotesAnywhere.anchor;
   if (!anchor) return;
 
+  const contentRoot = () => web ? document.querySelector('[data-notes-anywhere-content]') : document.body;
   const HOST_TAG = 'notes-anywhere-host';
   // 不参与文本索引、也不做划线的区域
   const SKIP_SELECTOR = 'script,style,noscript,template,iframe,object,embed,svg,canvas,textarea,select';
@@ -54,7 +59,15 @@
 
   // ---------- API（经后台代理） ----------
   async function api(path, opt = {}) {
-    const res = await chrome.runtime.sendMessage({ type: 'api', path, method: opt.method || 'GET', body: opt.body });
+    const method = opt.method || 'GET';
+    const res = web
+      ? await fetch('/api/notes-anywhere' + path.slice(4), {
+          method,
+          headers: opt.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+          body: opt.body === undefined ? undefined : JSON.stringify(opt.body),
+          redirect: 'error',
+        }).then(async response => ({ ok: response.ok, status: response.status, data: await response.json() }))
+      : await chrome.runtime.sendMessage({ type: 'api', path, method, body: opt.body });
     if (!res) throw new Error('后台服务不可用，请重新加载插件');
     if (!res.ok) {
       const message = (res.data && res.data.error) || `请求失败（${res.status}）`;
@@ -68,7 +81,7 @@
   // ---------- 文本索引（页面正文全文） ----------
   function buildIndex() {
     const nodes = []; const map = new Map(); let text = '';
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(contentRoot(), NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
         const p = n.parentElement;
         if (!p || p.closest(SKIP_SELECTOR) || p.closest(HOST_TAG)) return NodeFilter.FILTER_REJECT;
@@ -86,9 +99,9 @@
   /** 把 DOM 边界点换算成正文全文中的字符偏移；无法解析时返回 null。 */
   function offsetOf(idx, container, offset) {
     try {
-      if (!container || !document.body.contains(container.nodeType === 1 ? container : container.parentElement)) return null;
+      if (!container || !contentRoot().contains(container.nodeType === 1 ? container : container.parentElement)) return null;
       const probe = document.createRange();
-      probe.setStart(document.body, 0);
+      probe.setStart(contentRoot(), 0);
       probe.setEnd(container, offset);
       let len = 0;
       const scratch = document.createRange();
@@ -110,7 +123,7 @@
 
   function headingPositions(idx) {
     const out = [];
-    for (const h of document.body.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+    for (const h of contentRoot().querySelectorAll('h1,h2,h3,h4,h5,h6')) {
       if (h.closest(SKIP_SELECTOR) || h.closest(HOST_TAG) || !h.textContent.trim()) continue;
       const off = offsetOf(idx, h, 0);
       if (off != null) out.push({ id: h.id || null, text: h.textContent.trim().slice(0, 300), off });
@@ -325,6 +338,11 @@
       box-shadow: 0 6px 20px rgba(31,35,40,.3); }
 
     @media (max-width: 600px) {
+      .nany-fab { bottom: max(18px, env(safe-area-inset-bottom)); }
+      .nany-tb-btn, .nany-tb-dot { min-height: 38px; }
+      .nany-dialog textarea { font-size: 16px; }
+      .nany-toolbar.touch { position: fixed; top: auto !important; left: 50% !important;
+        bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
       .nany-detail { width: calc(100vw - 20px); height: 88vh; height: 88dvh; border-radius: 12px; }
       .nany-sb-head { padding: 9px 12px; }
       .nany-sb-body, .nany-history { padding: 10px 14px; }
@@ -391,7 +409,7 @@
     const root = document.createElement('div');
     root.className = 'nany-root';
     root.innerHTML = `
-      <button class="nany-fab" type="button" title="批注面板（Alt+N）">${ICON_PEN}<span class="nany-fab-badge" hidden></span></button>
+      <button class="nany-fab" type="button" aria-label="本页划线" title="本页划线">${ICON_PEN}<span class="nany-fab-badge" hidden></span></button>
       <aside class="nany-sidebar" hidden aria-label="本页划线">
         <header class="nany-sb-head">
           <span class="nany-sb-title">本页划线 <b class="nany-sb-count"></b></span>
@@ -510,6 +528,7 @@
     if (!s || selectionKey(s) === dismissedSelection) return hideToolbar();
     pending = s;
     ui.toolbar.hidden = false;
+    ui.toolbar.classList.toggle('touch', web && matchMedia('(pointer: coarse)').matches);
     const x = Math.min(Math.max(8, s.rect.left + s.rect.width / 2 - ui.toolbar.offsetWidth / 2), innerWidth - ui.toolbar.offsetWidth - 8);
     const above = s.rect.top - ui.toolbar.offsetHeight - 8;
     const y = above > 60 ? above : Math.min(s.rect.bottom + 8, innerHeight - ui.toolbar.offsetHeight - 8);
@@ -605,7 +624,7 @@
     try {
       list = (await api(`/api/annotations?url=${encodeURIComponent(urlKey)}`)).annotations;
     } catch (e) {
-      toast(e.status === 401 ? 'Token 无效或未配置，请在插件选项中检查' : '批注加载失败：' + e.message);
+      toast(!web && e.status === 401 ? 'Token 无效或未配置，请在插件选项中检查' : '批注加载失败：' + e.message);
       return;
     }
     if (token !== bootToken) return;
@@ -627,7 +646,7 @@
   }
 
   function notifyBadge() {
-    chrome.runtime.sendMessage({ type: 'loaded', count: annos.length }).catch(() => {});
+    if (!web) chrome.runtime.sendMessage({ type: 'loaded', count: annos.length }).catch(() => {});
   }
 
   // ---------- 侧栏 ----------
@@ -1182,6 +1201,17 @@
     } finally {
       applyInFlight = false;
     }
+  }
+
+  if (web) {
+    void (async () => {
+      if (!contentRoot()) return;
+      try {
+        settings.discussionReady = !!(await api('/api/me')).ai_configured;
+      } catch { /* The panel reports connectivity errors when it loads annotations. */ }
+      startEngine();
+    })();
+    return;
   }
 
   // ---------- 消息 ----------

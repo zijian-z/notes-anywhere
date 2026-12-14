@@ -8,6 +8,14 @@ const el = (tag, text, cls) => {
   return node;
 };
 const KEY = 'dashboardKeywordRules';
+const web = document.documentElement.hasAttribute('data-notes-anywhere');
+const readRules = async () => web
+  ? localStorage.getItem(KEY) ?? ''
+  : (await chrome.storage.local.get({ [KEY]: '' }))[KEY];
+async function storeRules(raw) {
+  if (web) localStorage.setItem(KEY, raw);
+  else await chrome.storage.local.set({ [KEY]: raw });
+}
 let pages = [], rules = [], loaded = false;
 const fmt = n => n.toLocaleString('zh-CN');
 const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleDateString('zh-CN') : '—';
@@ -58,7 +66,9 @@ function render() {
   }
 }
 async function api(path) {
-  return chrome.runtime.sendMessage({type:'api',path});
+  if (!web) return chrome.runtime.sendMessage({ type: 'api', path });
+  const response = await fetch('/api/notes-anywhere' + path.slice(4), { redirect: 'error' });
+  return { ok: response.ok, status: response.status, data: await response.json() };
 }
 async function refresh() {
   $('refresh').disabled = true;
@@ -66,7 +76,7 @@ async function refresh() {
   $('status').textContent = '正在加载…';
   try {
     let result = await api('/api/pages'), fallback = false;
-    if (result?.status === 404) {
+    if (!web && result?.status === 404) {
       result = await api('/api/export');
       if (!result?.ok) throw Error(result?.data?.error || '无法读取笔记');
       if (!Array.isArray(result.data?.annotations)) throw Error('导出数据格式无效');
@@ -85,7 +95,8 @@ async function refresh() {
     $('status').textContent = (loaded ? '刷新失败，当前显示上次数据：' : '加载失败：') + error.message;
   } finally { $('refresh').disabled = false; }
 }
-$('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
+if (web) $('settings').hidden = true;
+else $('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('refresh').addEventListener('click', refresh);
 for (const id of ['search','mode','sort']) $(id).addEventListener(id==='search'?'input':'change',render);
 $('save-rules').addEventListener('click', async () => {
@@ -94,7 +105,7 @@ $('save-rules').addEventListener('click', async () => {
   try {
     const raw = $('rules').value;
     const parsed = parseRules(raw);
-    await chrome.storage.local.set({[KEY]:raw});
+    await storeRules(raw);
     rules = parsed;
     $('rule-status').textContent = '已保存';
     $('mode').value = 'keyword';
@@ -104,9 +115,8 @@ $('save-rules').addEventListener('click', async () => {
 });
 async function init() {
   try {
-    const got = await chrome.storage.local.get({[KEY]:''});
-    $('rules').value = got[KEY];
-    rules = parseRules(got[KEY]);
+    $('rules').value = await readRules();
+    rules = parseRules($('rules').value);
   } catch(error) { $('rule-status').textContent = error.message; }
   if (!rules.length) $('rules-panel').open = true;
   await refresh();
