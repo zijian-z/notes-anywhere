@@ -20,7 +20,7 @@ export function searchable(page) {
   return `${url} ${page.title || ''}`.toLowerCase();
 }
 
-export function groupPages(pages, rules, mode, query = '', sort = 'count') {
+export function groupPages(pages, rules, mode, query = '', sort = 'recent') {
   const groups = new Map(), terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   for (const page of pages) {
     const haystack = searchable(page);
