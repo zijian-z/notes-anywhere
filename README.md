@@ -187,3 +187,14 @@ scripts/              图标生成
 ## 许可证
 
 [MIT](LICENSE)。第三方库声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 网站内嵌
+
+运行 `node scripts/build-web.mjs <assets-dir>` 生成嵌入资源及笔记总览。宿主站在
+`<html>` 设置 `data-notes-anywhere`，在正文容器设置 `data-notes-anywhere-content`。
+加载 `annotate.css`，在正文渲染完成后加载带 `data-notes-anywhere-entry` 的经典脚本
+`annotate.js`。同一页面上的插件会跳过注入。总览可部署在同域任意目录，保留其相对资源路径。
+
+网页请求同域 `/api/notes-anywhere/*`。宿主 Worker 校验站点登录后再代理到后端的
+`/api/*`，使用服务端存储的 `API_TOKEN`。后端 Token 对应一个数据所有者，
+宿主应明确限制可以使用此代理的账号。
