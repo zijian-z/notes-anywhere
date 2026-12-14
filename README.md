@@ -113,6 +113,7 @@
 | POST | `/api/annotations/status` | 前端回写锚定状态（anchored / fuzzy / orphaned） |
 | GET / POST | `/api/annotations/:id/discussion` | 读取讨论轮次 / 提交问题并触发后台生成 |
 | GET | `/api/discussions?url=` | 本页各批注的讨论摘要（用于列表徽标与轮询） |
+| GET / POST | `/api/page-guide?hash=` | 读取或生成页面导读。只有生成请求提交正文，缓存保存正文哈希与导读，不保存原始正文 |
 | GET | `/api/pages` | 按归一化 URL 聚合全部未删除划线，统计文字批注和 AI 讨论（按划线计数） |
 | GET | `/api/sites` | 按站点聚合的批注统计 |
 | GET | `/api/export` | 导出全部数据（`?include_deleted=1` 含已删除） |
