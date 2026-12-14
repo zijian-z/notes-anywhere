@@ -32,3 +32,15 @@ test('search and sorting compose with site aggregation',()=>{
 test('invalid rules fail rather than silently discarding categories',()=>{
   for(const raw of ['Java','Java:','Java: x\nJava: y','未分类: x']) assert.throws(()=>parseRules(raw));
 });
+
+test('dashboard defaults to newest activity first, with count sorting still available',()=>{
+  const pages=[
+    {url:'https://example.org/older',origin:'https://example.org',count:5,notes:0,discussions:0,last_active:'2026-01-01T12:00:00Z'},
+    {url:'https://example.org/newer',origin:'https://example.org',count:1,notes:0,discussions:0,last_active:'2026-01-01T13:00:00Z'},
+    {url:'https://example.org/unknown',origin:'https://example.org',count:9,notes:0,discussions:0,last_active:''},
+  ];
+  for(const mode of ['all','origin','keyword']) {
+    assert.deepEqual(groupPages(pages,[],mode)[0].pages.map(p=>p.url),[pages[1].url,pages[0].url,pages[2].url]);
+    assert.equal(groupPages(pages,[],mode,'','count')[0].pages[0].url,pages[2].url);
+  }
+});
