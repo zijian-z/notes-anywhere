@@ -22,11 +22,13 @@ async function refresh() {
     err.hidden = false;
     err.textContent = '此页面不支持划线（浏览器内置页面、应用商店或未开启文件访问权限）。';
     $('#toggle-sidebar').disabled = true;
+    $('#open-guide').disabled = true;
     $('#toggle-site').disabled = true;
     return;
   }
   err.hidden = true;
   $('#toggle-sidebar').disabled = !status.enabled;
+  $('#open-guide').disabled = !status.enabled;
   $('#toggle-site').disabled = false;
   $('#count').textContent = status.count;
   $('#count-line').hidden = false;
@@ -48,6 +50,13 @@ $('#go-options').addEventListener('click', () => chrome.runtime.openOptionsPage(
 $('#toggle-sidebar').addEventListener('click', async () => {
   try { await chrome.tabs.sendMessage(currentTab.id, { type: 'toggle-sidebar' }); } catch { /* 忽略 */ }
   window.close();
+});
+
+$('#open-guide').addEventListener('click', async () => {
+  try {
+    const response = await chrome.tabs.sendMessage(currentTab.id, { type: 'open-guide' });
+    if (response?.ok) window.close();
+  } catch { /* 页面不可用 */ }
 });
 
 $('#toggle-site').addEventListener('click', async () => {
