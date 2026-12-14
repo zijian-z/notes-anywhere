@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from 'cloudflare:workers';
 // Notes Anywhere 后端：Cloudflare Worker + D1，无第三方依赖。
 // 职责：批注 CRUD、AI 讨论生成（OpenAI 兼容接口）、按 URL 聚合、导出。
 // 鉴权：Authorization: Bearer $API_TOKEN（单用户；owner 字段为多用户预留）。
@@ -5,6 +6,15 @@
 import { aiConfig, askAI, completeAI, AIReplyError } from './ai.js';
 
 export default { fetch: handle };
+
+// The reading Worker verifies its own Cloudflare Access session before forwarding.
+export class ReadingSite extends WorkerEntrypoint {
+  fetch(request) {
+    const headers = new Headers(request.headers);
+    headers.set('authorization', 'Bearer ' + this.env.API_TOKEN);
+    return handle(new Request(request, { headers }), this.env, this.ctx);
+  }
+}
 
 const CORS = {
   'access-control-allow-origin': '*',
