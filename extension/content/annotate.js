@@ -61,12 +61,7 @@
   async function api(path, opt = {}) {
     const method = opt.method || 'GET';
     const res = web
-      ? await fetch('/api/notes-anywhere' + path.slice(4), {
-          method,
-          headers: opt.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-          body: opt.body === undefined ? undefined : JSON.stringify(opt.body),
-          redirect: 'error',
-        }).then(async response => ({ ok: response.ok, status: response.status, data: await response.json() }))
+      ? await window.NotesAnywhere.web.request(path, { method, body: opt.body })
       : await chrome.runtime.sendMessage({ type: 'api', path, method, body: opt.body });
     if (!res) throw new Error('后台服务不可用，请重新加载插件');
     if (!res.ok) {
@@ -571,6 +566,7 @@
   }
 
   async function onToolbarClick(e) {
+    if (web && !window.NotesAnywhere.web.connection()) return window.NotesAnywhere.web.openSettings();
     const b = e.target.closest('button');
     if (!b || !pending) return;
     if (b.classList.contains('nany-tb-x')) { hideToolbar(true); getSelection().removeAllRanges(); return; }
@@ -620,6 +616,7 @@
   async function loadAnnotations() {
     const token = bootToken;
     ensureUI();
+    if (web && !window.NotesAnywhere.web.connection()) return;
     let list = [];
     try {
       list = (await api(`/api/annotations?url=${encodeURIComponent(urlKey)}`)).annotations;
@@ -1013,7 +1010,10 @@
     ui.thClose.addEventListener('click', closeDiscussion);
     ui.thEdit.addEventListener('click', () => { if (discussion?.annotation) openNoteDialog(discussion.annotation); });
     ui.sbClose.addEventListener('click', () => setSidebar(false));
-    ui.fab.addEventListener('click', toggleSidebar);
+    ui.fab.addEventListener('click', () => {
+      if (web && !window.NotesAnywhere.web.connection()) window.NotesAnywhere.web.openSettings();
+      else toggleSidebar();
+    });
     ui.input.addEventListener('input', () => {
       const failed = discussion?.turns[discussion.turns.length - 1]?.state === 'failed';
       ui.send.textContent = failed && !ui.input.value.trim() ? '重试回复' : '发送给 AI';
@@ -1207,7 +1207,7 @@
     void (async () => {
       if (!contentRoot()) return;
       try {
-        settings.discussionReady = !!(await api('/api/me')).ai_configured;
+        if (window.NotesAnywhere.web.connection()) settings.discussionReady = !!(await api('/api/me')).ai_configured;
       } catch { /* The panel reports connectivity errors when it loads annotations. */ }
       startEngine();
     })();

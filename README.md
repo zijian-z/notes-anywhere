@@ -195,6 +195,4 @@ scripts/              图标生成
 加载 `annotate.css`，在正文渲染完成后加载带 `data-notes-anywhere-entry` 的经典脚本
 `annotate.js`。同一页面上的插件会跳过注入。总览可部署在同域任意目录，保留其相对资源路径。
 
-网页请求同域 `/api/notes-anywhere/*`。宿主 Worker 校验站点登录后再代理到后端的
-`/api/*`，使用服务端存储的 `API_TOKEN`。后端 Token 对应一个数据所有者，
-宿主应明确限制可以使用此代理的账号。
+网站直接连接 Notes Anywhere 后端。用户通过总览的「连接设置」或阅读页的批注按钮填写后端地址和 API Token。浏览器按站点保存连接信息，站点构建无需任何 Notes Anywhere 密钥或数据库绑定。
