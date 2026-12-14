@@ -31,6 +31,17 @@
     </section>
 
     <section class="card">
+      <h2>AI 导读</h2>
+      <p class="hint">自定义导读要求。留空使用通用默认提示词；仅在主动生成导读时发送页面正文和提示词给配置的模型。</p>
+      <form id="guide-form">
+        <label class="field"><span>导读提示词</span>
+          <textarea id="guide-prompt" rows="6" maxlength="2000" placeholder="例如：先概括主题，再提炼核心要点和实践建议。"></textarea>
+        </label>
+        <div class="row"><button type="submit" class="primary">保存</button><span id="guide-status" class="status" role="status"></span></div>
+      </form>
+    </section>
+
+    <section class="card">
       <h2>停用的站点</h2>
       <p class="hint">在这些站点上完全不加载划线功能。可在插件弹窗里用“本站启停”开关管理。</p>
       <ul id="site-list" class="site-list"></ul>

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -210,6 +210,50 @@ try {
   assert.ok([200, 202].includes(r.status), '失败轮次应可重试');
   await waitForTurn(threadPath, (t) => t.id === q2 && t.state === 'complete');
   console.log('✔ AI 失败与重试路径');
+
+  // ---- 通用页面导读：认证、正文哈希、按需发送与缓存 ----
+  const article = 'Synthetic page: a garden needs water and sunlight. ' + randomUUID();
+  const hash = createHash('sha256').update(article, 'utf8').digest('hex');
+  const guidePath = '/api/page-guide?hash=' + hash;
+  const beforeGuide = aiRequests.length;
+  assert.equal((await api(guidePath, { auth: false })).status, 401);
+  assert.equal((await api(guidePath, { method: 'POST', auth: false, body: { text: article } })).status, 401);
+  assert.equal((await api('/api/page-guide?hash=invalid')).status, 400);
+  r = await api(guidePath);
+  assert.equal(r.data.state, 'missing');
+  assert.equal(aiRequests.length, beforeGuide, '读取缓存不应调用模型');
+  assert.equal((await api(guidePath, { method: 'POST', body: { text: article + ' changed' } })).status, 409);
+  assert.equal(aiRequests.length, beforeGuide, '哈希不匹配不应调用模型');
+  r = await api(guidePath, { method: 'POST', body: { text: article, url: 'https://example.invalid/private', file: 'private.txt', title: 'private title' } });
+  assert.equal(r.status, 202);
+  const guideDeadline = Date.now() + 20_000;
+  do {
+    await delay(400);
+    r = await api(guidePath);
+  } while (r.data.state === 'pending' && Date.now() < guideDeadline);
+  assert.equal(r.data.state, 'complete');
+  assert.match(r.data.content, /模拟回答/);
+  assert.equal(aiRequests.length, beforeGuide + 1);
+  assert.deepEqual(JSON.parse(aiRequests.at(-1).messages.at(-1).content), { article }, '模型请求只包含正文，不包含页面地址、标题或文件名');
+  assert.equal((await api(guidePath, { method: 'POST', body: { text: article } })).data.state, 'complete');
+  assert.equal(aiRequests.length, beforeGuide + 1, '命中缓存不应重复调用模型');
+  const prompt = 'Summarize in three short bullets.';
+  const customHash = createHash('sha256').update(JSON.stringify([article, prompt]), 'utf8').digest('hex');
+  const customPath = '/api/page-guide?hash=' + customHash;
+  assert.equal((await api(customPath)).data.state, 'missing', '不同提示词应隔离缓存');
+  assert.equal((await api(customPath, { method: 'POST', body: { text: article, prompt: 'different' } })).status, 409);
+  r = await api(customPath, { method: 'POST', body: { text: article, prompt } });
+  assert.equal(r.status, 202);
+  const customDeadline = Date.now() + 20_000;
+  do {
+    await delay(400);
+    r = await api(customPath);
+  } while (r.data.state === 'pending' && Date.now() < customDeadline);
+  assert.equal(r.data.state, 'complete');
+  assert.ok(aiRequests.at(-1).messages[0].content.includes(prompt));
+  assert.deepEqual(JSON.parse(aiRequests.at(-1).messages.at(-1).content), { article });
+  assert.equal(aiRequests.length, beforeGuide + 2);
+  console.log('✔ 通用页面导读（认证、隐私、哈希、缓存、独立提示词）');
 
   // ---- 讨论摘要 ----
   r = await api(`/api/discussions?url=${encodeURIComponent(anno.url)}`);

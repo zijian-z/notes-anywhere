@@ -11,6 +11,17 @@ async function getSettings() {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
+    if (msg?.type === 'guide-key') {
+      try {
+        const { guidePrompt } = await chrome.storage.local.get({ guidePrompt: '' });
+        const prompt = typeof guidePrompt === 'string' ? guidePrompt.trim().slice(0, 2000) : '';
+        if (typeof msg.text !== 'string' || !msg.text.trim() || msg.text.length > 96000) throw new Error('正文为空或超过导读长度上限');
+        const input = prompt ? JSON.stringify([msg.text, prompt]) : msg.text;
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+        sendResponse({ hash: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''), prompt });
+      } catch (error) { sendResponse({ error: error.message }); }
+      return;
+    }
     if (msg?.type === 'api') {
       const { serverUrl, token } = await getSettings();
       if (!serverUrl || !token) {

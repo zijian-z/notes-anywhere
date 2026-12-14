@@ -15,11 +15,11 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 .hint { color: #8a929c; font-size: 13.5px; margin: 0 0 12px; }
 .field { display: block; margin-bottom: 12px; }
 .field span { display: block; font-size: 13px; margin-bottom: 4px; color: #57606a; }
-.field input {
+.field input, .field textarea {
   width: 100%; padding: 9px 11px; border: 1px solid #dfe3e8; border-radius: 8px; font: inherit; background: #fff; color: inherit;
 }
-@media (prefers-color-scheme: dark) { .field input { background: #14181c; border-color: #2a3038; } }
-.field input:focus-visible { outline: 2px solid #2f6fed55; border-color: #2f6fed; }
+@media (prefers-color-scheme: dark) { .field input, .field textarea { background: #14181c; border-color: #2a3038; } }
+.field input:focus-visible, .field textarea:focus-visible { outline: 2px solid #2f6fed55; border-color: #2f6fed; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 button { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 18px; }
 .primary { background: #2f6fed; border: none; color: #fff; font-weight: 600; }
@@ -36,3 +36,5 @@ button { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 18px; 
 }
 .site-list li button { padding: 4px 12px; font-size: 13px; }
 kbd, code { background: rgba(127,127,127,.12); border-radius: 4px; padding: 1px 6px; font-size: .92em; }
+
+.field textarea { resize: vertical; }

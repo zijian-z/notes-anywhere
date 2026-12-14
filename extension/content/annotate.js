@@ -1214,11 +1214,78 @@
     return;
   }
 
+  // The extension uses the same generic guide API as embedded websites.
+  async function openPageGuide() {
+    const root = document.querySelector('main article, article, main, [role="main"]') || document.body;
+    const text = root.innerText.trim();
+    const current = location.href;
+    const existing = ui.shadow.querySelector('.nany-guide-dialog');
+    if (existing) { existing.focus(); return; }
+    const dialog = document.createElement('dialog');
+    dialog.className = 'nany-guide-dialog';
+    dialog.style.cssText = 'pointer-events:auto;box-sizing:border-box;width:min(680px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #888;border-radius:12px;background:Canvas;color:CanvasText;color-scheme:light dark;font:15px/1.7 system-ui';
+    dialog.innerHTML = '<h2>AI 导读</h2><p>仅在点击生成时将页面正文与提示词发送给配置的模型。</p><p role="status"></p><div class="nany-guide-result"></div><button type="button" data-generate hidden>生成导读</button> <button type="button" data-close>关闭</button>';
+    const status = dialog.querySelector('[role="status"]');
+    const result = dialog.querySelector('.nany-guide-result');
+    const generate = dialog.querySelector('[data-generate]');
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    ui.shadow.append(dialog);
+    dialog.showModal();
+    let key;
+    let nextMethod = 'POST';
+    async function load(method) {
+      generate.hidden = true;
+      status.textContent = method === 'POST' ? '正在生成导读…' : '正在读取导读…';
+      try {
+        if (!key) {
+          key = await chrome.runtime.sendMessage({ type: 'guide-key', text });
+          if (!key?.hash) { const error = key?.error || '无法计算正文版本'; key = null; throw new Error(error); }
+        }
+        const path = '/api/page-guide?hash=' + key.hash;
+        for (let attempt = 0; attempt < 48; attempt++) {
+          if (!dialog.isConnected || !dialog.open) return;
+          if (location.href !== current) { dialog.close(); return; }
+          const data = await api(path, { method, body: method === 'POST' ? { text, prompt: key.prompt } : undefined });
+          method = 'GET';
+          if (data.state === 'pending') {
+            status.textContent = '正在生成导读…';
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            continue;
+          }
+          if (data.state === 'complete') {
+            if (window.markdownit) result.innerHTML = window.markdownit({ html: false }).disable(['image', 'link']).render(data.content);
+            else result.textContent = data.content;
+            status.textContent = '';
+            return;
+          }
+          status.textContent = data.error || (data.configured ? '' : '请先配置 AI 模型');
+          nextMethod = 'POST';
+          generate.textContent = data.state === 'failed' ? '重试生成' : '生成导读';
+          generate.hidden = !data.configured;
+          return;
+        }
+        throw new Error('导读仍在生成，请刷新状态');
+      } catch (error) {
+        status.textContent = error.message;
+        nextMethod = 'GET';
+        generate.textContent = '刷新状态';
+        generate.hidden = false;
+      }
+    }
+    generate.onclick = () => void load(nextMethod);
+    void load('GET');
+  }
+
   // ---------- 消息 ----------
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'toggle-sidebar') {
       if (!engineOn) { sendResponse({ ok: false }); return; }
       toggleSidebar();
+      sendResponse({ ok: true });
+    } else if (msg?.type === 'open-guide') {
+      if (!engineOn || !ui) { sendResponse({ ok: false }); return; }
+      void openPageGuide();
       sendResponse({ ok: true });
     } else if (msg?.type === 'get-status') {
       sendResponse({
