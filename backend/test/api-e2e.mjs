@@ -237,7 +237,23 @@ try {
   assert.deepEqual(JSON.parse(aiRequests.at(-1).messages.at(-1).content), { article }, '模型请求只包含正文，不包含页面地址、标题或文件名');
   assert.equal((await api(guidePath, { method: 'POST', body: { text: article } })).data.state, 'complete');
   assert.equal(aiRequests.length, beforeGuide + 1, '命中缓存不应重复调用模型');
-  console.log('✔ 通用页面导读（认证、隐私、哈希、缓存）');
+  const prompt = 'Summarize in three short bullets.';
+  const customHash = createHash('sha256').update(JSON.stringify([article, prompt]), 'utf8').digest('hex');
+  const customPath = '/api/page-guide?hash=' + customHash;
+  assert.equal((await api(customPath)).data.state, 'missing', '不同提示词应隔离缓存');
+  assert.equal((await api(customPath, { method: 'POST', body: { text: article, prompt: 'different' } })).status, 409);
+  r = await api(customPath, { method: 'POST', body: { text: article, prompt } });
+  assert.equal(r.status, 202);
+  const customDeadline = Date.now() + 20_000;
+  do {
+    await delay(400);
+    r = await api(customPath);
+  } while (r.data.state === 'pending' && Date.now() < customDeadline);
+  assert.equal(r.data.state, 'complete');
+  assert.ok(aiRequests.at(-1).messages[0].content.includes(prompt));
+  assert.deepEqual(JSON.parse(aiRequests.at(-1).messages.at(-1).content), { article });
+  assert.equal(aiRequests.length, beforeGuide + 2);
+  console.log('✔ 通用页面导读（认证、隐私、哈希、缓存、独立提示词）');
 
   // ---- 讨论摘要 ----
   r = await api(`/api/discussions?url=${encodeURIComponent(anno.url)}`);
